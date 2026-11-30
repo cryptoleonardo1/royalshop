@@ -142,6 +142,17 @@ Stav 12. 11. 2026: 888 strojov, z toho 870 spárovaných s makita.sk, 754 sklado
 - Pod produktmi v kategórii Motory je tabuľka všetkých 181 variantov z cenníka motorov Honda (platí 1. 10. – 31. 12. 2026), cena = odporúčaná koncová cena s DPH (rovnaký prepočet ako zošit). Varianty mimo ponuky sa dopytujú e-mailom, 5 variantov v ponuke odkazuje na produkt.
 - Dáta: `python scripts/honda-engines.py` z git-ignorovaného `docs/cenniky/data/honda-motory.csv` do `src/data/honda-engines.json` (len EUR ceny s DPH). **Nový cenník od 1. 1. 2027:** aktualizovať CSV, skript spustiť znova a upraviť `validFrom` / `validTo` v skripte.
 - Vysvetlivka kódov (`src/components/shop/honda-engine-codes.tsx`): overené je len prvé písmeno typu = hriadeľ (Honda shop manual GX120/160/200 UT2 https://www.honda-engines-eu.com/files/files/shop-manual-gx120-160-200-ut2-en.pdf, technické listy https://www.honda-engines-eu.com/files/files/technical-sheet-gx160.pdf). Druhé písmeno (X = olejový snímač, H = bez), verzia „E…“ = elektrický štart, farba OH červená / SD čierna a T/H v modeli = závod Thajsko/Čína sú odvodené z oficiálnych dokumentov, Honda ich priamo nevysvetľuje, preto sú na webe formulované „zvyčajne“. Farba „9S“ (GX270UT2X-RH-Q6) je pravdepodobne chyba v cenníku.
+## CEG: XML feed celého sortimentu (30. 11. 2026)
+
+Founder poslal `FEED_B2B_ALL.xml` (31 MB, uložený mimo gitu v `originals/ceg/FEED_B2B_ALL-2026-11-30.xml`). Prístup do B2B portálu Offeris (`portal.offeris.com/ceg/11`) máme, prihlásenie ešte nefungovalo.
+
+- Formát Heureka: `ITEM_ID`, `PRODUCTNAME`, `DESCRIPTION` (HTML s entitami, medián 182 znakov), `IMGURL` (verejne dostupné, `ceg.offeris.com/ceg/PictureServlet`), 986× `IMGURL_ALTERNATIVE`, `PRICE_VAT`, `VAT`, `MANUFACTURER`, `EAN` (95 %), `CATEGORYTEXT`. Prázdne: `URL`, `DELIVERY_DATE`, `HEUREKA_CPC`. **Bez skladu a bez technických parametrov.**
+- Každý produkt je vo feede dvakrát (rovnaké `ITEM_ID`): 30 374 záznamov = 15 172 produktov, 60 výrobcov. Najviac: Makita 2 760, Fischer 1 327, Heller 1 261, Knipex 1 241, Wiha 949, Proxxon 929, REMS 560, Gedore 454 (+ Gedore RED 387), Bessey 413, Pferd 389, Sola 371, Stanley 323, Irwin 312, Sonnenflex 298, Rubi 195, Eibenstock 176, DeWalt 171, NTC 78, Master 61, Cedima 25, Kärcher 17, Enar 9; 553 bez výrobcu. Skratky DW-VC, DW-WW, ST-P a pod. sú skupiny DeWalt/Stanley.
+- Strom kategórií nie je použiteľný: všetko je „Najavo import | ZNAČKA | podskupina“ (368 ciest). Kategórie treba mapovať sami ako pri AG.
+- **Cena `PRICE_VAT` je napriek názvu bez DPH.** Pri Makite (954 strojov spárovaných cez EAN) je to u všetkých presne MOC ÷ 1,23, teda cenníková cena bez DPH, nie naša nákupná. Pri produktoch, ktoré má aj AG (404 cez EAN), je CEG cena v mediáne o 11 % vyššia ako cena v AG feede. NTC je v CEG lacnejšie ako cenník Unicon: VD 24 P 1 350,70 bez DPH, u nás 2 236,82 s DPH (zbozi.cz 30. 11.: 48 790 až 53 180 Kč s DPH). Naša zľava z CEG ceny sa ukáže až po prihlásení do portálu.
+- Bez Makity a s hranicou 50 € s DPH (cena × 1,23): 2 928 produktov, 2 888 s fotkou, 2 687 s popisom.
+- Na overenie s CEG: čo presne je `PRICE_VAT` a aký je náš rabat, sklad (feed ho nemá; API Offeris?), parametre, súhlas s fotkami a textami, EPR (CEG je slovenská firma, takže sme asi len distribútor), dodacia lehota.
+
 ## Na overenie s Unicon / founderom
 
 - Skutočné nákupné ceny, dodacie lehoty do Senca, EAN kódy.
