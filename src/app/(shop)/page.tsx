@@ -13,6 +13,7 @@ import { BLADE_CATEGORY } from "@/lib/accessories";
 import { deliveryDays } from "@/lib/format";
 import { formatEur } from "@/lib/money";
 import { cheapestRateCents } from "@/lib/shipping";
+import { RECOMMENDED_ID } from "@/lib/home-picks";
 import { MIN_ORDER_NET_CENTS } from "@/lib/shop-mode";
 import { delay, ProductGrid } from "@/components/shop/product-card";
 import css from "@/components/shop/shop.module.css";
@@ -142,9 +143,9 @@ export default async function HomePage() {
               <Link href="/produkty" className={css.btnPrimary}>
                 Celý sortiment <ArrowRight size={20} aria-hidden="true" />
               </Link>
-              {collections[0] && (
-                <a href={`#${collections[0].id}`} className={css.btnGhost}>
-                  {collections[0].title}
+              {collections.some((c) => c.id === RECOMMENDED_ID) && (
+                <a href={`#${RECOMMENDED_ID}`} className={css.btnGhost}>
+                  Odporúčané produkty
                 </a>
               )}
             </div>

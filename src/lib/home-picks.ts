@@ -18,15 +18,18 @@ export interface HomeCollection {
   slugs: string[];
 }
 
+// The collection the hero button "Odporúčané produkty" jumps to.
+export const RECOMMENDED_ID = "odporucane";
+
 export const HOME_COLLECTIONS: HomeCollection[] = [
   {
-    id: "zima",
-    label: "Zima",
-    title: "Pripravení na zimu",
+    // Permanent section, seasonal content: the winter selection now, swap the slugs and the lede in spring.
+    id: RECOMMENDED_ID,
+    label: "Odporúčame",
+    title: "Odporúčané stroje",
     lede: "Ohrievače, odvlhčovače a elektrocentrály, aby práca na stavbe ani v dielni nestála, keď vonku mrzne.",
     href: "/kategoria/ohrievace-a-odvlhcovace",
     hrefLabel: "Ohrievače a odvlhčovače",
-    until: "2027-03-15",
     slugs: [
       "ohrievac-naftovy-s-priamym-spalovanim-master-b-70-ced-20kw-19l-ceg-b70ced",
       "ohrievac-plynovy-master-blp-33-m-18-33kw-ceg-blp33m",
@@ -43,8 +46,8 @@ export const HOME_COLLECTIONS: HomeCollection[] = [
   {
     id: "vianoce",
     label: "Vianoce",
-    title: "Vianočné tipy pre kutilov",
-    lede: "Náradie, ktoré poteší majstra v dielni aj domáceho kutila. Všetko z tohto výberu je skladom.",
+    title: "Darčeky pre zamestnancov a partnerov",
+    lede: "Praktické vianočné darčeky pre váš tím aj obchodných partnerov: náradie, ktoré sa naozaj používa. Všetko z tohto výberu je skladom.",
     href: "/kategoria/rucne-naradie-a-dielna",
     hrefLabel: "Ručné náradie a dielňa",
     until: "2026-12-23",
