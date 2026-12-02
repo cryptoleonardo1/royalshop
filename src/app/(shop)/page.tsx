@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight, Check, GraduationCap, MessageSquareText, Wren
 import {
   getBrands,
   getCategories,
-  getFeaturedProducts,
+  getHomeCollections,
   getLeadDaysRange,
   getSaleProducts,
   getNavCategories,
@@ -13,16 +13,9 @@ import { BLADE_CATEGORY } from "@/lib/accessories";
 import { deliveryDays } from "@/lib/format";
 import { formatEur } from "@/lib/money";
 import { cheapestRateCents } from "@/lib/shipping";
+import { MIN_ORDER_NET_CENTS } from "@/lib/shop-mode";
 import { delay, ProductGrid } from "@/components/shop/product-card";
 import css from "@/components/shop/shop.module.css";
-
-const INSPECTION = [
-  "Vybalené a vizuálne skontrolované",
-  "Olej, palivo a filtre skontrolované",
-  "Skúšobný chod pod záťažou · 10 min",
-  "Funkcie a príslušenstvo overené",
-  "Zabalené s protokolom a návodom",
-];
 
 const SERVICES = [
   {
@@ -62,18 +55,16 @@ const count = (n: number, one: string, few: string, many: string) => `${n} ${n =
 
 // Our main partner brand leads the brand grid (highlighted tile); the rest keep the product-count order.
 const PRIMARY_BRAND = "golz";
-// the hero sentence names the brands only while the list stays readable
-const MAX_BRANDS_IN_LEDE = 6;
 const brandsFirst = <T extends { slug: string }>(brands: T[]) => [
   ...brands.filter((b) => b.slug === PRIMARY_BRAND),
   ...brands.filter((b) => b.slug !== PRIMARY_BRAND),
 ];
 
 export default async function HomePage() {
-  const [settings, categories, featured, sale, brands, lead, allCategories] = await Promise.all([
+  const [settings, categories, collections, sale, brands, lead, allCategories] = await Promise.all([
     getShopSettings(),
     getNavCategories(),
-    getFeaturedProducts(6),
+    getHomeCollections(),
     getSaleProducts(3),
     getBrands(),
     getLeadDaysRange(),
@@ -84,33 +75,44 @@ export default async function HomePage() {
     allCategories.filter((c) => c.parentId === id && c.productCount > 0).map((c) => c.name);
 
   const singleBrand = brands.length === 1 ? brands[0] : null;
-  const ticketProduct = featured.find((p) => p.sku) ?? featured[0];
   const { min: fastest, max: slowest } = deliveryDays(lead, settings.handlingDays);
+  // "viac ako 10 000": the listed products, rounded down so the claim stays true as stock moves
+  const productCount = brands.reduce((sum, b) => sum + b.productCount, 0);
+  const roundTo = productCount >= 2000 ? 1000 : 100;
+  const productsText =
+    productCount >= 200
+      ? `Viac ako ${(Math.floor(productCount / roundTo) * roundTo).toLocaleString("sk-SK")} produktov`
+      : count(productCount, "produkt", "produkty", "produktov");
+  const terms = [
+    `${productsText} od ${count(brands.length, "značky", "značiek", "značiek")}`,
+    "Ceny bez DPH, faktúra s IČ DPH",
+    "Kartu zaťažíme až po potvrdení dostupnosti",
+    `Minimálna objednávka ${formatEur(MIN_ORDER_NET_CENTS)} bez DPH`,
+    `Doručenie zvyčajne ${fastest}–${slowest} pracovných dní`,
+  ];
   const usps = [
     {
-      title: "Od výrobcov",
+      title: "Overené značky",
       text: singleBrand
         ? "Stroje odoberáme priamo od výrobcu, preto máme dobré ceny a plnú záruku."
-        : "Stroje odoberáme od výrobcov a ich oficiálnych zastúpení, preto máme dobré ceny a plnú záruku.",
+        : "Stroje a náradie odoberáme od výrobcov a ich oficiálnych zastúpení na Slovensku, s plnou zárukou.",
     },
     {
-      title: "Odskúšané pred odoslaním",
-      text: "Každý stroj naštartujeme a skontrolujeme. Do balenia dáme podpísaný protokol.",
+      title: "Ceny bez DPH",
+      text: "Pri každom produkte vidíte cenu bez DPH aj s DPH. Faktúru s IČ DPH pošleme e-mailom po potvrdení objednávky.",
     },
     {
-      title: "Zaškolenie pri odbere",
-      text: "Pri osobnom odbere v Boldogu vám stroj ukážeme, poradíme so starostlivosťou a povieme, na čo si dať pozor.",
+      title: "Platíte až po potvrdení",
+      text: "Sumu na karte najprv len zablokujeme. Stiahneme ju, až keď dodávateľ potvrdí, že tovar je dostupný.",
     },
     {
       title: "Vždy poradíme",
-      text: "Otázky k stroju aj reklamácie riešime telefonicky alebo e-mailom. Reklamáciu vybavíme priamo s výrobcom.",
+      text: "S výberom poradíme telefonicky aj e-mailom. Stavebné stroje vám v Boldogu predvedieme a zaškolíme vás na ne.",
     },
   ];
-  const brandLine = singleBrand
-    ? `Stroje ${singleBrand.name} priamo od výrobcu.`
-    : brands.length > MAX_BRANDS_IN_LEDE
-      ? "Stroje a náradie od výrobcov a ich oficiálnych zastúpení."
-      : `Stroje ${brands.map((b) => b.name).join(", ").replace(/, ([^,]*)$/, " a $1")} od výrobcov a ich oficiálnych zastúpení.`;
+  // section labels count up, whatever is shown
+  let sectionNo = 2;
+  const nextNo = () => String(++sectionNo).padStart(2, "0");
 
   return (
     <>
@@ -118,37 +120,40 @@ export default async function HomePage() {
         <div className={`${css.wrap} ${css.heroGrid}`}>
           <div className={css.heroCopy}>
             <p className={`${css.tape} ${css.rise}`} style={delay(1)}>
-              Prémiové stavebné stroje
+              E-shop pre firmy a živnostníkov
             </p>
             <h1 id="hero-title" className={css.heroTitle}>
               <span className={css.rise} style={delay(2)}>
-                Prémiové stroje
+                Stavebné stroje
               </span>
               <span className={`${css.heroHi} ${css.rise}`} style={delay(3)}>
-                od výrobcov,
+                a náradie
               </span>
               <span className={css.rise} style={delay(4)}>
-                za férové ceny.
+                pre profesionálov.
               </span>
             </h1>
             <p className={`${css.heroLede} ${css.rise}`} style={delay(5)}>
-              {brandLine} Každý stroj pred odoslaním odskúšame, pri osobnom odbere vás naň zaškolíme a prípadnú reklamáciu riešime priamo s
-              výrobcom. A keď si nebudete vedieť rady, stačí zavolať alebo napísať.
+              {productsText} pre stavbu, dielňu a záhradu: stavebné stroje, elektrické a ručné náradie, meracia technika a
+              príslušenstvo od overených značiek. Nakupujete na firmu, za ceny bez DPH a s profesionálnym prístupom. A keď si
+              nebudete vedieť rady, stačí zavolať alebo napísať.
             </p>
             <div className={`${css.heroCtas} ${css.rise}`} style={delay(6)}>
               <Link href="/produkty" className={css.btnPrimary}>
-                Nakupovať stroje <ArrowRight size={20} aria-hidden="true" />
+                Celý sortiment <ArrowRight size={20} aria-hidden="true" />
               </Link>
-              <a href="#odporucane" className={css.btnGhost}>
-                Odporúčané stroje
-              </a>
+              {collections[0] && (
+                <a href={`#${collections[0].id}`} className={css.btnGhost}>
+                  {collections[0].title}
+                </a>
+              )}
             </div>
             <ul className={`${css.heroFacts} ${css.rise}`} style={delay(7)}>
               <li>
                 <strong>
                   {fastest}–{slowest} dní
                 </strong>{" "}
-                zvyčajné doručenie vrátane testu
+                zvyčajné doručenie
               </li>
               <li>
                 {settings.freeShippingThresholdCents != null ? (
@@ -167,48 +172,41 @@ export default async function HomePage() {
             </ul>
           </div>
 
-          {ticketProduct && (
-            <aside
-              className={`${css.ticket} ${css.dark} ${css.rise}`}
-              style={delay(4)}
-              aria-label="Ukážka kontrolného protokolu"
-            >
+          <div className={`${css.heroStage} ${css.rise}`} style={delay(4)}>
+            <aside className={`${css.ticket} ${css.dark}`} aria-label="Podmienky nákupu na firmu">
               <span className={css.ticketHole} aria-hidden="true" />
               <p className={css.ticketHead}>
-                <span>Kontrolný protokol</span>
-                <span className={css.ticketNo}>№ 04 812</span>
+                <span>Podmienky nákupu</span>
+                <span className={css.ticketNo}>Len na IČO</span>
               </p>
-              <p className={css.ticketModel}>
-                {ticketProduct.brand.name} {ticketProduct.sku}
-              </p>
+              <p className={css.ticketModel}>Nákup na firmu</p>
               <ol className={css.ticketList}>
-                {INSPECTION.map((step, i) => (
-                  <li key={step} className={css.rise} style={delay(6 + i)}>
+                {terms.map((term, i) => (
+                  <li key={term} className={css.rise} style={delay(6 + i)}>
                     <span className={css.ticketBox}>
                       <Check size={16} strokeWidth={3} aria-hidden="true" />
                     </span>
-                    {step}
+                    {term}
                   </li>
                 ))}
               </ol>
               <p className={css.ticketFoot}>
-                <span>Technik: M. K.</span>
-                <span>Boldog</span>
+                <span>{settings.companyName} · Boldog</span>
               </p>
-              <span className={css.stamp} aria-hidden="true">
-                <span>OK</span>
-                <small>Otestované</small>
+              <span className={`${css.stamp} ${css.stampWide}`} aria-hidden="true">
+                <span>B2B</span>
+                <small>Faktúra s DPH</small>
               </span>
             </aside>
-          )}
+          </div>
         </div>
 
         <div className={css.cautionTape} aria-hidden="true">
           <div className={css.cautionTrack}>
             {Array.from({ length: 2 }).map((_, k) => (
               <span key={k}>
-                Odskúšané pred odoslaním ✕ Od výrobcov ✕ Zaškolenie zadarmo ✕ Osobný odber pri Senci ✕ Ťažké stroje na palete po celom Slovensku
-                ✕{" "}
+                Stavebné stroje ✕ Elektrické náradie ✕ Ručné náradie ✕ Meracia technika ✕ Ceny bez DPH ✕ Osobný odber pri Senci ✕ Doprava po
+                celom Slovensku ✕{" "}
               </span>
             ))}
           </div>
@@ -304,27 +302,32 @@ export default async function HomePage() {
         </section>
       )}
 
-      <section className={css.section} aria-labelledby="featured-title" id="odporucane">
-        <div className={css.wrap}>
-          <div className={css.sectionHead}>
-            <span className={css.tape}>03 / Výber</span>
-            <h2 id="featured-title" className={css.h2}>
-              Odporúčané stroje
-            </h2>
-            <Link href="/produkty" className={css.headLink}>
-              Všetky produkty <ArrowRight size={18} aria-hidden="true" />
-            </Link>
+      {collections.map((c) => (
+        <section key={c.id} className={css.section} aria-labelledby={`${c.id}-title`} id={c.id}>
+          <div className={css.wrap}>
+            <div className={css.sectionHead}>
+              <span className={css.tape}>
+                {nextNo()} / {c.label}
+              </span>
+              <h2 id={`${c.id}-title`} className={css.h2}>
+                {c.title}
+              </h2>
+              <Link href={c.href} className={css.headLink}>
+                {c.hrefLabel} <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            </div>
+            <p className={css.sectionLede}>{c.lede}</p>
+            <ProductGrid products={c.products} handlingDays={settings.handlingDays} />
           </div>
-          <ProductGrid products={featured} handlingDays={settings.handlingDays} />
-        </div>
-      </section>
+        </section>
+      ))}
 
       <section className={css.section} aria-labelledby="services-title">
         <div className={css.wrap}>
           <div className={css.sectionHead}>
-            <span className={css.tape}>04 / Služby</span>
+            <span className={css.tape}>{nextNo()} / Služby</span>
             <h2 id="services-title" className={css.h2}>
-              Služby v predajni zadarmo
+              Stavebné stroje: služby v predajni zadarmo
             </h2>
           </div>
           <ul className={css.services}>
@@ -340,7 +343,7 @@ export default async function HomePage() {
             ))}
           </ul>
           <p className={css.servicesNote}>
-            Royal Stroje, Recká cesta 182, Boldog pri Senci · ku každému stroju z nášho sortimentu, pri kúpe aj pred ňou.
+            Royal Stroje, Recká cesta 182, Boldog pri Senci · ku každému stavebnému stroju z nášho sortimentu, pri kúpe aj pred ňou.
           </p>
         </div>
       </section>
@@ -349,7 +352,7 @@ export default async function HomePage() {
         <section className={css.section} aria-labelledby="sale-title">
           <div className={css.wrap}>
             <div className={css.sectionHead}>
-              <span className={css.tapeHi}>05 / Akcia</span>
+              <span className={css.tapeHi}>{nextNo()} / Akcia</span>
               <h2 id="sale-title" className={css.h2}>
                 Zľavnené stroje
               </h2>

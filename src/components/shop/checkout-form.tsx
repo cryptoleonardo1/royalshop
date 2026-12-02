@@ -335,7 +335,7 @@ export function CheckoutForm({
             <Truck size={18} aria-hidden="true" />
             <span>
               Predpokladané doručenie <strong>{dateLabel(quote.estimatedDelivery)}</strong>, najneskôr do{" "}
-              {DELIVERY_MAX_WORKDAYS} pracovných dní od zaplatenia. Každý stroj pred odoslaním otestujeme. Ak by sa
+              {DELIVERY_MAX_WORKDAYS} pracovných dní od zaplatenia. Ak by sa
               dodanie zdržalo, ozveme sa vám.
             </span>
           </p>

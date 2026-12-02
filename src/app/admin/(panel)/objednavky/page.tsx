@@ -5,6 +5,7 @@ import { listOrders } from "@/lib/admin/orders-data";
 import { formatEur } from "@/lib/money";
 import { ORDER_STATUSES, ORDER_STATUS_LABELS } from "@/lib/order-state";
 import { WITHDRAWAL_WINDOW_LABELS, WITHDRAWAL_WINDOWS, type WithdrawalWindow } from "@/lib/withdrawal";
+import { B2B_ONLY } from "@/lib/shop-mode";
 import { LiveOrders } from "@/components/admin/live-orders";
 import { fmtDate, fmtDateTime, PaymentBadge, StatusBadge, WindowBadge } from "@/components/admin/badges";
 import css from "@/components/admin/admin.module.css";
@@ -64,6 +65,8 @@ async function Orders({ searchParams }: PageProps<"/admin/objednavky">) {
         )}
       </form>
 
+      {/* withdrawal windows concern consumers only: no filter and no column while the shop sells to companies */}
+      {!B2B_ONLY && (
       <div className={css.chips} role="group" aria-label="Lehota na odstúpenie">
         <Link href={href({ lehota: "" })} className={css.chip} aria-current={!win}>
           Všetky lehoty <b>{all.length}</b>
@@ -74,6 +77,7 @@ async function Orders({ searchParams }: PageProps<"/admin/objednavky">) {
           </Link>
         ))}
       </div>
+      )}
 
       {rows.length === 0 ? (
         <div className={css.panel}>
@@ -90,7 +94,7 @@ async function Orders({ searchParams }: PageProps<"/admin/objednavky">) {
                 <th className={css.num}>Marža</th>
                 <th>Stav</th>
                 <th>Platba</th>
-                <th>Odstúpenie</th>
+                {!B2B_ONLY && <th>Odstúpenie</th>}
                 <th>Doručenie</th>
               </tr>
             </thead>
@@ -117,10 +121,12 @@ async function Orders({ searchParams }: PageProps<"/admin/objednavky">) {
                   <td>
                     <PaymentBadge status={r.paymentStatus} />
                   </td>
+                  {!B2B_ONLY && (
                   <td>
                     <WindowBadge info={r.withdrawal} />
                     {r.withdrawal.deadline && <div className={`${css.muted} ${css.small}`}>do {fmtDate(r.withdrawal.deadline)}</div>}
                   </td>
+                  )}
                   <td className={css.small}>
                     {r.deliveredAt ? (
                       <>doručené {fmtDate(r.deliveredAt)}</>
@@ -148,8 +154,9 @@ export default function OrdersPage(props: PageProps<"/admin/objednavky">) {
         <div>
           <h1 className={css.title}>Objednávky</h1>
           <p className={css.sub}>
-            Filter „Odstúpenie“ ukazuje, ktorým spotrebiteľom ešte plynie 14-dňová lehota a pri ktorých je už bezpečne po
-            nej.
+            {B2B_ONLY
+              ? "Zablokované platby čakajú na potvrdenie: suma sa stiahne z karty až krokom „Potvrdená“."
+              : "Filter „Odstúpenie“ ukazuje, ktorým spotrebiteľom ešte plynie 14-dňová lehota a pri ktorých je už bezpečne po nej."}
           </p>
         </div>
         <LiveOrders />

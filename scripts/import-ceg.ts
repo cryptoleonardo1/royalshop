@@ -7,13 +7,14 @@
 // Safe to re-run: products are matched by CEG's item code (products.sku), their specs and photos are replaced,
 // prices are updated, and products that left ceg.json are archived. ceg.json holds the allowed brands only
 // (shop-assortment.json). The feed has no stock, so every product is sold on order (in_stock = null, listed).
-// Selling price = feed price + markup + VAT (src/lib/ceg-feed.ts). Our purchase price is not in the feed, so no
-// product_costs rows are written.
+// Selling price = feed price + markup + VAT (src/lib/ceg-feed.ts). Purchase prices (product_costs, admin only) =
+// list price less our discount; the discount is read from the git-ignored docs/cenniky/data/ceg-naklady.json
+// ({ "discount_pct": 12 }, never in this public repo). Without the file the list price is booked as the cost.
 
 import { config } from "dotenv";
 import { existsSync, readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
-import { CEG_SUPPLIER, CEG_VAT_RATE, cegGrossCents } from "../src/lib/ceg-feed";
+import { CEG_SUPPLIER, CEG_VAT_RATE, cegCostCents, cegGrossCents } from "../src/lib/ceg-feed";
 import { syncAssortment } from "./sync-assortment";
 
 config({ path: ".env.local" });
@@ -28,6 +29,7 @@ const BUCKET = "product-images";
 const FOLDER = "ceg";
 const PHOTO_DIR = "originals/ceg/img";
 const SOURCE = "supabase/seed-data/ceg.json";
+const COSTS = "docs/cenniky/data/ceg-naklady.json";
 const CHUNK = 100;
 
 const SUPPLIER = {
@@ -174,6 +176,17 @@ async function main() {
     slugs.set(slugOf(p), p.code);
   }
 
+  let discountPct = 0;
+  if (existsSync(COSTS)) {
+    discountPct = (JSON.parse(readFileSync(COSTS, "utf8")) as { discount_pct: number }).discount_pct;
+    if (!(discountPct >= 0 && discountPct < 100)) throw new Error(`${COSTS}: discount_pct must be between 0 and 100`);
+  }
+  console.log(
+    existsSync(COSTS)
+      ? `Purchase prices: list price less the discount from ${COSTS}`
+      : `Purchase prices: ${COSTS} not found, the list price is booked as the cost`,
+  );
+
   let done = 0;
   for (const batch of chunks(products)) {
     const rows = must(
@@ -218,6 +231,8 @@ async function main() {
     const images = batch.flatMap((p) => p.images.map((path, i) => ({ product_id: ids[p.code], path, alt: p.name, sort_order: i })));
     for (const part of chunks(specs, 500)) must(await db.from("product_specs").insert(part).select("id"), "specs");
     for (const part of chunks(images, 500)) must(await db.from("product_images").insert(part).select("id"), "images");
+    const costs = batch.map((p) => ({ product_id: ids[p.code], purchase_price_net_cents: cegCostCents(p.price_net_eur, discountPct) }));
+    must(await db.from("product_costs").upsert(costs, { onConflict: "product_id" }).select("product_id"), "costs");
     done += batch.length;
     if (done % 500 < CHUNK) console.log(`  products ${done}/${products.length}`);
   }

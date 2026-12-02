@@ -17,6 +17,11 @@ export function agGrossCents(netEur: number): number {
   return Math.round((mills * (100 + AG_MARKUP_PCT) * (100 + AG_VAT_RATE)) / 100_000);
 }
 
+// Our purchase price (product_costs, admin only): the feed price itself, rounded to whole cents.
+export function agCostCents(netEur: number): number {
+  return Math.round(Math.round(netEur * 1000) / 10);
+}
+
 export interface AgOffer {
   priceGrossCents: number;
   inStock: boolean;

@@ -7,7 +7,7 @@ import css from "@/components/shop/shop.module.css";
 
 export const metadata: Metadata = {
   title: "Všetky produkty",
-  description: "Celý sortiment stavebných strojov a príslušenstva s cenami s DPH. Každý stroj pred odoslaním odskúšame.",
+  description: "Celý sortiment: stavebné stroje, elektrické a ručné náradie, meracia technika a príslušenstvo. Ceny bez DPH aj s DPH.",
 };
 
 async function AllProductsListing({ searchParams }: Pick<PageProps<"/produkty">, "searchParams">) {

@@ -8,12 +8,13 @@
 // prices and stock are updated, and products that left ag.json are archived. ag.json holds the allowed brands
 // only (shop-assortment.json); the shop lists only what is in stock (is_listed, see src/lib/ag-feed.ts), and
 // the daily sync (src/lib/ag-sync.ts) keeps stock and prices current between imports.
-// Selling price = feed price + markup + VAT (src/lib/ag-feed.ts); no product_costs rows are written.
+// Selling price = feed price + markup + VAT (src/lib/ag-feed.ts); the feed price itself goes to product_costs
+// as our purchase price (admin only).
 
 import { config } from "dotenv";
 import { existsSync, readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
-import { AG_SUPPLIER, AG_VAT_RATE, agOffer } from "../src/lib/ag-feed";
+import { AG_SUPPLIER, AG_VAT_RATE, agCostCents, agOffer } from "../src/lib/ag-feed";
 import { syncAssortment } from "./sync-assortment";
 
 config({ path: ".env.local" });
@@ -215,6 +216,11 @@ async function main() {
     const images = batch.flatMap((p) => p.images.map((path, i) => ({ product_id: ids[p.code], path, alt: p.name, sort_order: i })));
     for (const part of chunks(specs, 500)) must(await db.from("product_specs").insert(part).select("id"), "specs");
     for (const part of chunks(images, 500)) must(await db.from("product_images").insert(part).select("id"), "images");
+    // AG sends 0 while it has no price: keep the last known cost then
+    const costs = batch
+      .filter((p) => p.price_net_eur > 0)
+      .map((p) => ({ product_id: ids[p.code], purchase_price_net_cents: agCostCents(p.price_net_eur) }));
+    if (costs.length) must(await db.from("product_costs").upsert(costs, { onConflict: "product_id" }).select("product_id"), "costs");
     done += batch.length;
     if (done % 500 < CHUNK) console.log(`  products ${done}/${products.length}`);
   }

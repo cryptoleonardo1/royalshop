@@ -4,6 +4,7 @@ import Link from "next/link";
 import { dashboardStats, type OrderRow } from "@/lib/admin/orders-data";
 import { returnsDashboard } from "@/lib/admin/returns-data";
 import { formatEur } from "@/lib/money";
+import { B2B_ONLY } from "@/lib/shop-mode";
 import { LiveOrders } from "@/components/admin/live-orders";
 import { fmtDate, fmtDateTime, StatusBadge, WindowBadge } from "@/components/admin/badges";
 import css from "@/components/admin/admin.module.css";
@@ -51,6 +52,9 @@ async function Dashboard() {
             {s.unconfirmedOverdue ? `${s.unconfirmedOverdue} čaká dlhšie ako 1 pracovný deň` : "zaplatené, čakajú na overenie dostupnosti"}
           </div>
         </Link>
+        {/* withdrawals concern consumers only: hidden while the shop sells to companies */}
+        {!B2B_ONLY && (
+        <>
         <Link href="/admin/odstupenia" className={css.kpi} data-tone={ret.refundDue.length ? "red" : ret.open.length ? "amber" : undefined}>
           <div className={css.kpiLabel}>Odstúpenia na vybavenie</div>
           <div className={css.kpiValue}>{ret.open.length}</div>
@@ -70,6 +74,8 @@ async function Dashboard() {
           <div className={css.kpiValue}>{s.beforeDelivery}</div>
           <div className={css.kpiNote}>lehota sa začne doručením</div>
         </Link>
+        </>
+        )}
         <div className={css.kpi}>
           <div className={css.kpiLabel}>Tržby tento mesiac</div>
           <div className={css.kpiValue}>{formatEur(s.monthRevenueCents)}</div>
@@ -88,6 +94,7 @@ async function Dashboard() {
           <OrderList rows={s.unconfirmed} empty="Žiadna zaplatená objednávka nečaká." extra={(r) => <span className={css.small}>zaplatené {fmtDateTime(r.paidAt)}</span>} />
         </section>
 
+        {!B2B_ONLY && (
         <section className={css.panel}>
           <div className={css.panelHead}>
             <h2 className={css.panelTitle}>Lehota na odstúpenie</h2>
@@ -101,6 +108,7 @@ async function Dashboard() {
             extra={(r) => <WindowBadge info={r.withdrawal} />}
           />
         </section>
+        )}
 
         <section className={css.panel}>
           <div className={css.panelHead}>

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AG_SUPPLIER, agOffer, parseAgPriceFeed } from "./ag-feed";
+import { AG_SUPPLIER, agCostCents, agOffer, parseAgPriceFeed } from "./ag-feed";
 
 // Daily stock and price sync for the AG náradie range. Only products already imported by scripts/import-ag.ts
 // are touched; new products, photos and texts come from that import. A product that is sold out, missing from
@@ -66,7 +66,7 @@ export async function syncAgStock(db: SupabaseClient, xml: string): Promise<AgSy
 
   // Stock flags change for many rows at once, so they go in grouped updates; prices change rarely, one by one.
   const flags = new Map<string, string[]>();
-  const prices: { id: string; cents: number }[] = [];
+  const prices: { id: string; cents: number; costCents: number }[] = [];
   let listed = 0;
   for (const r of rows) {
     const entry = r.sku ? feed.rows.get(r.sku) : undefined;
@@ -80,7 +80,7 @@ export async function syncAgStock(db: SupabaseClient, xml: string): Promise<AgSy
     }
     // a price of 0 means AG has no price right now: keep the last one, the product is unlisted anyway
     if (offer && offer.priceGrossCents > 0 && offer.priceGrossCents !== r.price_gross_cents)
-      prices.push({ id: r.id, cents: offer.priceGrossCents });
+      prices.push({ id: r.id, cents: offer.priceGrossCents, costCents: agCostCents(entry!.netEur) });
   }
 
   let stockChanged = 0;
@@ -96,6 +96,9 @@ export async function syncAgStock(db: SupabaseClient, xml: string): Promise<AgSy
   for (const p of prices) {
     const { error } = await db.from("products").update({ price_gross_cents: p.cents }).eq("id", p.id);
     if (error) throw new Error(`AG sync: price update: ${error.message}`);
+    // the feed price is our purchase price: the cost moves with it
+    const cost = await db.from("product_costs").upsert({ product_id: p.id, purchase_price_net_cents: p.costCents }, { onConflict: "product_id" });
+    if (cost.error) throw new Error(`AG sync: cost update: ${cost.error.message}`);
   }
 
   return {

@@ -177,8 +177,7 @@ export function CartView() {
               <Truck size={18} aria-hidden="true" />
               <span>
                 Predpokladané doručenie{" "}
-                <strong>{formatDeliveryDate(new Date(`${quote.options[0].estimatedDelivery}T12:00:00Z`))}</strong>{" "}
-                vrátane testu pred odoslaním
+                <strong>{formatDeliveryDate(new Date(`${quote.options[0].estimatedDelivery}T12:00:00Z`))}</strong>
               </span>
             </p>
           </>

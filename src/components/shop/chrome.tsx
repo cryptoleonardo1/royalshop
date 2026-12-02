@@ -5,10 +5,18 @@ import { ArrowRight, Clock, Mail, Phone, Search, Store, Truck, Undo2, User } fro
 import { getNavCategories, getSaleProducts, getShopSettings } from "@/lib/catalog";
 import { formatEur } from "@/lib/money";
 import { cheapestRateCents } from "@/lib/shipping";
+import { B2B_ONLY } from "@/lib/shop-mode";
 import { fontVariables } from "./fonts";
 import { CartLink } from "./cart-buttons";
 import { StickyHeader } from "./sticky-header";
 import css from "./shop.module.css";
+
+// Social profiles in the footer: a network appears once its address is filled in here.
+const SOCIAL_LINKS = [
+  { label: "Facebook", url: "" },
+  { label: "Instagram", url: "" },
+  { label: "TikTok", url: "" },
+].filter((s) => s.url);
 
 export async function ShopShell({ children }: { children: ReactNode }) {
   const [settings, categories, sale] = await Promise.all([getShopSettings(), getNavCategories(), getSaleProducts(1)]);
@@ -174,9 +182,11 @@ export async function ShopShell({ children }: { children: ReactNode }) {
                 <li>
                   <Link href="/ochrana-osobnych-udajov">Ochrana osobných údajov</Link>
                 </li>
-                <li>
-                  <Link href="/odstupenie-od-zmluvy">Odstúpenie od zmluvy</Link>
-                </li>
+                {!B2B_ONLY && (
+                  <li>
+                    <Link href="/odstupenie-od-zmluvy">Odstúpenie od zmluvy</Link>
+                  </li>
+                )}
                 <li>
                   <Link href="/doprava-a-platba">Doprava a platba</Link>
                 </li>
@@ -189,23 +199,69 @@ export async function ShopShell({ children }: { children: ReactNode }) {
               </ul>
             </nav>
 
-            <div className={css.footCol}>
-              <Link href="/odstupenie-od-zmluvy#formular" className={css.withdraw}>
-                <span className={css.withdrawInner}>
-                  <Undo2 size={22} aria-hidden="true" />
-                  <span>
-                    Odstúpiť od zmluvy tu
-                    <small>Do 14 dní od prevzatia, online formulár</small>
+            {/* Withdrawal is a consumer right: while the shop sells to companies only, the column holds the
+                shop's contact details instead. */}
+            {B2B_ONLY ? (
+              <div className={css.footCol}>
+                <p className={css.footHead}>Predajňa a kontakt</p>
+                <div className={css.footContact}>
+                  {settings.phone && (
+                    <a href={`tel:${tel}`} className={css.footCall}>
+                      <Phone size={24} aria-hidden="true" /> {settings.phone}
+                    </a>
+                  )}
+                  <ul className={css.footFacts}>
+                    {settings.pickupAddress && (
+                      <li>
+                        <Store size={16} aria-hidden="true" />
+                        <span>{settings.pickupAddress}</span>
+                      </li>
+                    )}
+                    {settings.pickupHours && (
+                      <li>
+                        <Clock size={16} aria-hidden="true" />
+                        <span>{settings.pickupHours}</span>
+                      </li>
+                    )}
+                    {settings.email && (
+                      <li>
+                        <Mail size={16} aria-hidden="true" />
+                        <a href={`mailto:${settings.email}`}>{settings.email}</a>
+                      </li>
+                    )}
+                  </ul>
+                  {SOCIAL_LINKS.length > 0 && (
+                    <ul className={css.footSocial} aria-label="Sociálne siete">
+                      {SOCIAL_LINKS.map((s) => (
+                        <li key={s.label}>
+                          <a href={s.url} target="_blank" rel="noopener noreferrer">
+                            {s.label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className={css.footCol}>
+                <Link href="/odstupenie-od-zmluvy#formular" className={css.withdraw}>
+                  <span className={css.withdrawInner}>
+                    <Undo2 size={22} aria-hidden="true" />
+                    <span>
+                      Odstúpiť od zmluvy tu
+                      <small>Do 14 dní od prevzatia, online formulár</small>
+                    </span>
+                    <ArrowRight size={22} aria-hidden="true" />
                   </span>
-                  <ArrowRight size={22} aria-hidden="true" />
-                </span>
-              </Link>
-            </div>
+                </Link>
+              </div>
+            )}
           </div>
 
           <p className={css.footBottom}>
             <span>© 2026 {settings.companyName}</span>
-            <span>Ceny vrátane DPH · demo verzia</span>
+            <span>{B2B_ONLY ? "Predaj firmám a živnostníkom · ceny bez DPH aj s DPH" : "Ceny vrátane DPH"} · demo verzia</span>
           </p>
           {/* The brand owner is not the shop operator. When Gölz is shown again (HIDDEN_BRANDS), its trademark
               guideline (point 2) requires this back in front: "GÖLZ® je registrovaná ochranná známka spoločnosti

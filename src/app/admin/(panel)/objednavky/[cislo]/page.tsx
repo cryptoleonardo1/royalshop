@@ -7,6 +7,7 @@ import { supplierProductUrl } from "@/lib/admin/products-data";
 import { formatEur } from "@/lib/money";
 import { allowedNextStatuses, ORDER_STATUS_LABELS, type OrderStatus, type ShippingMethod } from "@/lib/order-state";
 import { canCompleteOrder, withdrawalEligibility, WITHDRAWAL_POST_GRACE_DAYS } from "@/lib/withdrawal";
+import { B2B_ONLY } from "@/lib/shop-mode";
 import { RETURN_DONE, remainingLines, type ReturnItem, type ReturnStatus } from "@/lib/returns";
 import { RESERVATION_WORKDAYS, reservationExpiresAt } from "@/lib/reservation";
 import { LiveOrders } from "@/components/admin/live-orders";
@@ -104,6 +105,10 @@ async function OrderDetail({ params }: PageProps<"/admin/objednavky/[cislo]">) {
       ? "Rezervácia sa zruší, nič sa nevracia."
       : "Objednávka nie je zaplatená, nič sa nevracia. Otvorená platba sa zruší.";
 
+  // Withdrawal is a consumer right: while the shop sells to companies only, a company order says nothing about it
+  // (older consumer orders and anything with a filed withdrawal keep the box).
+  const showWithdrawal = !B2B_ONLY || o.customer_type === "person" || returns.length > 0;
+
   const riskText: Record<string, string> = {
     none:
       status === "cancelled"
@@ -139,11 +144,16 @@ async function OrderDetail({ params }: PageProps<"/admin/objednavky/[cislo]">) {
 
       <div className={css.detail}>
         <div className={css.stack}>
-          <div className={css.risk} data-tone={WINDOW_TONE[w.window]}>
-            <p className={css.riskTitle}>
-              Odstúpenie: <WindowBadge info={w} />
-            </p>
-            <p className={css.riskText}>{riskText[w.window]}</p>
+          {(showWithdrawal || row.deliveryLimit) && (
+          <div className={css.risk} data-tone={showWithdrawal ? WINDOW_TONE[w.window] : undefined}>
+            {showWithdrawal && (
+              <>
+                <p className={css.riskTitle}>
+                  Odstúpenie: <WindowBadge info={w} />
+                </p>
+                <p className={css.riskText}>{riskText[w.window]}</p>
+              </>
+            )}
             {returns.length > 0 && (
               <ul className={css.riskText} style={{ marginTop: 6, paddingLeft: 18 }}>
                 {returns.map((r) => (
@@ -160,11 +170,12 @@ async function OrderDetail({ params }: PageProps<"/admin/objednavky/[cislo]">) {
               </div>
             )}
             {row.deliveryLimit && (
-              <p className={css.riskText} style={{ marginTop: 6 }}>
+              <p className={css.riskText} style={showWithdrawal ? { marginTop: 6 } : undefined}>
                 Záväzná dodacia lehota: doručiť najneskôr <strong>{fmtDate(row.deliveryLimit)}</strong> {o.contract_place === "on_premises" && o.estimated_delivery_date ? "(termín odovzdania z kúpnej zmluvy)" : "(10 pracovných dní od zaplatenia)"}.
               </p>
             )}
           </div>
+          )}
 
           <section className={css.panel}>
             <div className={css.panelHead}>

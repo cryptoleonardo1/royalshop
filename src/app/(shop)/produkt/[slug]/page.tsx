@@ -16,6 +16,7 @@ import { BLADE_CATEGORY, isTestedBeforeDispatch } from "@/lib/accessories";
 import { productArticle } from "@/lib/product-articles";
 import { deliveryDays, formatDeliveryDate, formatSpecValue, PLATFORM_LABEL, workDaysText } from "@/lib/format";
 import { DELIVERY_MAX_WORKDAYS, returnCostEstimate } from "@/lib/legal";
+import { B2B_ONLY } from "@/lib/shop-mode";
 import { formatEur, netFromGross } from "@/lib/money";
 import { discountPct, referencePrice } from "@/lib/pricing";
 import { estimateDelivery, rateFor, shippingPrice } from "@/lib/shipping";
@@ -97,7 +98,8 @@ async function DeliveryEstimate({ product, settings }: { product: ProductDetail;
           <span>
             <strong>Doručíme na adresu predpokladane v {delivered}</strong>
             doprava {shipping === 0 ? "zdarma" : formatEur(shipping)} ({rate.name}) · zvyčajne{" "}
-            {workDaysText(days.min, days.max)} vrátane testu pred odoslaním, najneskôr do {DELIVERY_MAX_WORKDAYS}{" "}
+            {workDaysText(days.min, days.max)}
+            {isTestedBeforeDispatch(product) && " vrátane testu pred odoslaním"}, najneskôr do {DELIVERY_MAX_WORKDAYS}{" "}
             pracovných dní od zaplatenia. Ak by sa dodanie zdržalo, ozveme sa vám.
           </span>
         </li>
@@ -106,7 +108,7 @@ async function DeliveryEstimate({ product, settings }: { product: ProductDetail;
         <Store size={20} aria-hidden="true" />
         <span>
           <strong>Osobný odber v predajni — {pickup}</strong>
-          zdarma, po otestovaní pripravíme na pobočke
+          zdarma, {isTestedBeforeDispatch(product) ? "po otestovaní pripravíme na pobočke" : "ozveme sa, keď bude tovar pripravený"}
         </span>
       </li>
       <ReturnCostNote weightKg={product.weightKg} />
@@ -122,8 +124,8 @@ function DeliveryFallback({ product, handlingDays }: { product: ProductDetail; h
         <Truck size={20} aria-hidden="true" />
         <span>
           <strong>Doručenie zvyčajne {workDaysText(days.min, days.max)}</strong>
-          vrátane testu pred odoslaním, najneskôr do {DELIVERY_MAX_WORKDAYS} pracovných dní od zaplatenia. Ak by sa
-          dodanie zdržalo, ozveme sa vám.
+          {isTestedBeforeDispatch(product) && "vrátane testu pred odoslaním, "}najneskôr do {DELIVERY_MAX_WORKDAYS} pracovných dní od
+          zaplatenia. Ak by sa dodanie zdržalo, ozveme sa vám.
         </span>
       </li>
       <ReturnCostNote weightKg={product.weightKg} />
@@ -134,6 +136,7 @@ function DeliveryFallback({ product, handlingDays }: { product: ProductDetail; h
 // Consumers bear the direct cost of returning goods after withdrawal only if told before the order
 // (§ 15 ods. 1 písm. g) ZOS); heavy machines cannot go back by post, so we show an estimate.
 function ReturnCostNote({ weightKg }: { weightKg: number | null }) {
+  if (B2B_ONLY) return null;
   return (
     <li>
       <Undo2 size={20} aria-hidden="true" />
@@ -360,8 +363,8 @@ async function ProductView({ params }: Pick<PageProps<"/produkt/[slug]">, "param
                 <ShieldCheck size={22} aria-hidden="true" />
                 <div>
                   <p>
-                    <strong>Záruka {p.warrantyMonths} mesiacov</strong> · vrátenie do 14 dní od prevzatia
-                    (spotrebitelia)
+                    <strong>Záruka {p.warrantyMonths} mesiacov</strong>
+                    {!B2B_ONLY && " · vrátenie do 14 dní od prevzatia (spotrebitelia)"}
                   </p>
                   {p.manufacturerWarrantyNote && (
                     <details className={css.warrantyMore}>

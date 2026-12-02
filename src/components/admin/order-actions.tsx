@@ -10,6 +10,7 @@ import {
   saveAdminNote,
   type ActionState,
 } from "@/lib/admin/order-actions";
+import { B2B_ONLY } from "@/lib/shop-mode";
 import css from "./admin.module.css";
 
 // What each next step means for the person clicking it.
@@ -18,13 +19,15 @@ const STEP_HINT: Partial<Record<OrderStatus, string>> = {
     "Dohodli ste sa so zákazníkom na platbe kartou na diaľku. Pošlite mu odkaz na objednávku (vyššie v tomto paneli), zaplatí na nej. Spotrebiteľ potom môže odstúpiť do 14 dní.",
   paid: "Zákazník zaplatil celú sumu mimo platobnej brány (v predajni alebo prevodom). Pri predaji v predajni vytlačte kúpnu zmluvu (Doklady na tlač) a dajte ju podpísať.",
   confirmed: "Dodávateľ potvrdil dostupnosť. Tým vzniká zmluva a vystaví sa faktúra (neskôr aj e-mail „Potvrdenie objednávky“).",
-  ordered_from_supplier: "Stroj je objednaný u dodávateľa.",
-  received_at_branch: "Stroj dorazil k nám do Boldogu.",
-  tested: "Stroj je otestovaný a zabalený (protokol pribudne vo fáze 2).",
+  ordered_from_supplier: "Tovar je objednaný u dodávateľa.",
+  received_at_branch: "Tovar dorazil k nám do Boldogu.",
+  tested: "Tovar je skontrolovaný a zabalený. Stavebné stroje pred zabalením aj odskúšame.",
   shipped: "Odovzdané kuriérovi.",
   out_for_delivery: "Vezieme vlastným rozvozom.",
-  ready_for_pickup: "Zákazník si môže stroj vyzdvihnúť.",
-  delivered: "Zákazník stroj prevzal. Spotrebiteľovi od tohto dňa plynie 14-dňová lehota na odstúpenie.",
+  ready_for_pickup: "Zákazník si môže tovar vyzdvihnúť.",
+  delivered: B2B_ONLY
+    ? "Zákazník tovar prevzal."
+    : "Zákazník tovar prevzal. Spotrebiteľovi od tohto dňa plynie 14-dňová lehota na odstúpenie.",
   completed: "Objednávka je uzavretá.",
 };
 

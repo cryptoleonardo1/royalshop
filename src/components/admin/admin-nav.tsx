@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { FileText, LayoutDashboard, Package, ShoppingCart, Undo2 } from "lucide-react";
+import { B2B_ONLY } from "@/lib/shop-mode";
 import css from "./admin.module.css";
 
 const LINKS = [
   { href: "/admin", label: "Prehľad", icon: LayoutDashboard, exact: true },
   { href: "/admin/objednavky", label: "Objednávky", icon: ShoppingCart, exact: false },
-  { href: "/admin/odstupenia", label: "Odstúpenia", icon: Undo2, exact: false },
+  // withdrawals are a consumer module: hidden while the shop sells to companies only (the pages still exist)
+  ...(B2B_ONLY ? [] : [{ href: "/admin/odstupenia", label: "Odstúpenia", icon: Undo2, exact: false }]),
   { href: "/admin/faktury", label: "Faktúry", icon: FileText, exact: false },
   { href: "/admin/produkty", label: "Produkty", icon: Package, exact: false },
 ];

@@ -15,6 +15,7 @@ import {
 } from "@/lib/listing";
 import { DEFAULT_SHIPPING_RATES, type ShippingRate } from "@/lib/shipping";
 import { BLADE_CATEGORY, bladeIncluded, type MachineBlades } from "@/lib/accessories";
+import { fullRows, HOME_COLLECTIONS, type HomeCollection } from "@/lib/home-picks";
 
 // Public catalog reads. Everything here goes through the anon key (RLS: active products only)
 // and is cached under the "catalog" tag, so admin edits can call revalidateTag("catalog").
@@ -448,6 +449,29 @@ export async function getFeaturedProducts(limit = 6): Promise<ProductSummary[]> 
     .limit(limit);
   if (error) fail("featured", error);
   return cardsById((data as Row[]).map((r) => r.id));
+}
+
+export interface HomeCollectionProducts extends HomeCollection {
+  products: ProductSummary[];
+}
+
+// Seasonal tips on the home page (src/lib/home-picks.ts): the hand-picked products that are listed right now,
+// in the picked order. A collection past its last day, or with fewer than three products left, is dropped.
+// The date is read inside the cache entry, so a section disappears within the cache lifetime of its last day.
+export async function getHomeCollections(): Promise<HomeCollectionProducts[]> {
+  "use cache";
+  tagCatalog();
+  const today = new Date().toISOString().slice(0, 10);
+  const current = HOME_COLLECTIONS.filter((c) => !c.until || c.until >= today);
+  const slugs = [...new Set(current.flatMap((c) => c.slugs))];
+  if (slugs.length === 0) return [];
+  const { data, error } = await createPublicClient().from(SHOP_PRODUCTS).select("id, slug").eq("is_listed", true).in("slug", slugs);
+  if (error) fail("home collections", error);
+  const idBySlug = new Map((data as Row[]).map((r) => [r.slug as string, r.id as string]));
+  const cards = new Map((await cardsById([...idBySlug.values()])).map((p) => [p.slug, p]));
+  return current
+    .map((c) => ({ ...c, products: fullRows(c.slugs.flatMap((s) => cards.get(s) ?? [])) }))
+    .filter((c) => c.products.length > 0);
 }
 
 export async function getSaleProducts(limit = 6): Promise<ProductSummary[]> {

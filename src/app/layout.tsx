@@ -10,10 +10,11 @@ const siteUrl =
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Royal Shop – profesionálne stavebné stroje",
+    default: "Royal Shop – stavebné stroje a náradie pre profesionálov",
     template: "%s | Royal Shop",
   },
-  description: "Profesionálne stavebné stroje od overených výrobcov, otestované pred odoslaním. Osobný odber v Boldogu pri Senci.",
+  description:
+    "Stavebné stroje, elektrické a ručné náradie a meracia technika od overených značiek. E-shop pre firmy a živnostníkov, ceny bez DPH, osobný odber v Boldogu pri Senci.",
   // Demo phase: keep the whole site out of search engines until launch.
   robots: { index: false, follow: false },
 };

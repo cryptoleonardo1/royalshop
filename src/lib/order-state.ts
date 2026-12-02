@@ -34,7 +34,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   confirmed: "Potvrdená",
   ordered_from_supplier: "Objednané u dodávateľa",
   received_at_branch: "Prijaté na pobočke",
-  tested: "Otestované a zabalené",
+  tested: "Skontrolované a zabalené",
   shipped: "Odoslané kuriérom",
   out_for_delivery: "Na ceste (náš rozvoz)",
   ready_for_pickup: "Pripravené na odber",
