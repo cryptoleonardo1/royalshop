@@ -1,5 +1,15 @@
 # Handoff Archive (do not read on /start)
 
+## What Was Done (Session 22) -- AG live with 25 % markup, Makita at MOC, build fix, CEG feed, MVP B2B plan (2026-11-26 to 2026-12-02)
+
+- AG imported on hosted. Feed price + VAT matched the cheapest shops (15-35 % under MOC), so it is taken as our purchase price: founder set feed x 1.25 x 1.23 (`markup_pct` in `ag-config.json`, also in the 50 EUR threshold and the daily sync).
+- Makita: I first read "no promotions" as "whole export at MOC" (wrong); the user wanted ONLY the Trade days machines but at MOC, no crossed-out price. Fixed with `"use_prices": false` in `makita-akcia.json`.
+- Build OOM: prerendering all ~2 500 product pages killed the Vercel build (17 min, no logs; local repro showed V8 OOM / corrupted fetch bodies). `getProductSlugs` now prerenders only featured products; others render on first visit (Cache Components + Partial Prefetching). With ~10 000 products in the MVP the whole-catalog `getAllProducts` cache entry is the next limit (plan, risk 1).
+- Hidden brands (deny list `shop-brands.ts`): Bosch, Milwaukee and 24 brands with <= 3 listed products. AG data quirk: some products carry a brand other than their name (e.g. "Festool Kotúč" under Narex).
+- CEG feed (`originals/ceg/FEED_B2B_ALL-2026-11-30.xml`, git-ignored) analysed, notes in `docs/05` section "CEG": Heureka format, every item twice, `PRICE_VAT` is WITHOUT VAT (Makita = exactly MOC / 1.23), no stock, no params, images public. Founder: CEG price x 1.25 x 1.23.
+- Prices per supplier explained to the user/Peter. CEG portal login (`portal.offeris.com/ceg/11`) did not work yet; credentials are with the user, never in the repo.
+- Gotchas: Vercel preview deploys are behind Vercel auth (302), check on prod; Docker Desktop crashed under build load (restart by hand); `python -I` ignores PYTHONIOENCODING (use `-X utf8`).
+
 ## What Was Done (Session 21) -- Recommended accessories per model: Nivel tripods/staffs, NTC plate parts (2026-11-25)
 
 - Nivel: 9 tripods/staffs imported, paired with 137 instrument pages from the maker's recommendations; maker specs, box contents, manuals and GPSR manufacturer on all 66 Nivel products. NTC: 16 new plate parts (18 with the two VD 450 ones), 24 pairs on 7 plates. Hosted import + sync run by the agent on the user's "pushni na prod", deployed 0fde829, checked live.
