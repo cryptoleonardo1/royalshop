@@ -126,10 +126,17 @@ async function uploadPhotos(paths: string[]) {
       batch.map(async (path) => {
         const file = `${PHOTO_DIR}/${path.slice(FOLDER.length + 1)}`;
         if (!existsSync(file)) throw new Error(`Photo missing on disk: ${file} (run scripts/ceg-catalog.py)`);
-        must(
-          await db.storage.from(BUCKET).upload(path, readFileSync(file), { contentType: "image/webp", cacheControl: "31536000" }),
-          `upload ${path}`,
-        );
+        // The hosted Storage API now and then answers "Too many connections": wait and try again. upsert, because
+        // a failed attempt may have stored the file anyway.
+        const body = readFileSync(file);
+        for (let attempt = 1; ; attempt++) {
+          const res = await db.storage
+            .from(BUCKET)
+            .upload(path, body, { contentType: "image/webp", cacheControl: "31536000", upsert: true });
+          if (!res.error) break;
+          if (attempt === 6) must(res, `upload ${path}`);
+          await new Promise((r) => setTimeout(r, attempt * 3000));
+        }
       }),
     );
     done += batch.length;
