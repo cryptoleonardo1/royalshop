@@ -177,8 +177,9 @@ async function recordManualPayment(
   };
 }
 
-// Orders paid before 2026-10-23 hold the money on the card (manual capture). Confirming such an order
-// charges the hold; new orders are charged at checkout and pass straight through.
+// The amount of a card order is held on the card at checkout (manual capture, B2B MVP of 2026-12-02; orders
+// between 2026-10-23 and then were charged at checkout and pass straight through). Confirming the order
+// charges the hold. A hold lapses after about 7 days: confirm sooner.
 async function captureHeldPayments(db: ReturnType<typeof createAdminClient>, order: LoadedOrder): Promise<true | string> {
   const { data: held, error } = await db
     .from("payments")
@@ -301,7 +302,7 @@ export async function cancelOrder(_prev: ActionState, form: FormData): Promise<A
       await db.from("payments").update({ status: "cancelled" }).eq("id", p.id).eq("status", "pending");
       continue;
     }
-    // legacy manual-capture hold (before 2026-10-23): release it, nothing was charged
+    // a hold (manual capture): release it, nothing was charged
     if (p.status === "authorized") {
       if (p.stripe_payment_intent_id?.startsWith("pi_") && stripe) {
         try {

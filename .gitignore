@@ -58,3 +58,6 @@ docs/honda/
 # Nivel System range taken from 3gonshop.sk by scripts/nivel-catalog.py: 3gon's texts, kept out of the public
 # repo until 3gon confirms we may use them
 /supabase/seed-data/nivel.json
+
+# CEG range built from the wholesaler's feed by scripts/ceg-catalog.py (large; CEG's texts)
+/supabase/seed-data/ceg.json

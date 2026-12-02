@@ -9,9 +9,10 @@ Inputs:
   originals/ag/cennik_export.xml         cache of the price feed (code, stock, price without VAT)
   originals/ag/sklad_karty_export.xml    cache of the product feed (names, texts, photos, category tree)
   supabase/seed-data/ag-config.json      minimum price, markup and VAT rate
+  supabase/seed-data/shop-assortment.json  the AG brands the shop sells (only these are imported)
 Output (git-ignored, rebuilt from the feeds):
-  supabase/seed-data/ag.json             every product at or above the minimum price that has a photo and a
-                                         description, whether it is in stock or not
+  supabase/seed-data/ag.json             every product of an allowed brand at or above the minimum price that has
+                                         a photo and a description, whether it is in stock or not
   originals/ag/img/*.webp                photos, uploaded to the product-images bucket by scripts/import-ag.ts
 
 Stock decides only what the shop shows (src/lib/ag-feed.ts); out-of-stock products are imported too, so the
@@ -38,6 +39,16 @@ CACHE = ROOT / "originals" / "ag"
 IMAGES = CACHE / "img"
 OUT = ROOT / "supabase" / "seed-data" / "ag.json"
 CONFIG = json.loads((ROOT / "supabase" / "seed-data" / "ag-config.json").read_text(encoding="utf-8"))
+# brand slugs sold from AG (MVP phase 1: an allow-list, docs/10-mvp-b2b-plan.md)
+BRANDS = set(
+    json.loads((ROOT / "supabase" / "seed-data" / "shop-assortment.json").read_text(encoding="utf-8"))["suppliers"][
+        CONFIG["supplier_slug"]
+    ]
+)
+# The same product from CEG and AG is sold from CEG (better prices): AG products whose EAN is in the CEG
+# selection are left out. Build ceg.json (scripts/ceg-catalog.py) first.
+CEG_JSON = ROOT / "supabase" / "seed-data" / "ceg.json"
+CEG_EANS = {p["ean"] for p in json.loads(CEG_JSON.read_text(encoding="utf-8"))["products"] if p["ean"]} if CEG_JSON.exists() else set()
 FEEDS = {"AG_PRICE_FEED_URL": CACHE / "cennik_export.xml", "AG_CARDS_FEED_URL": CACHE / "sklad_karty_export.xml"}
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36"
@@ -324,7 +335,7 @@ def main() -> None:
             )
             text, specs = description(card)
             name = product_name(card)
-            if main_first and name and (text or specs) and fold(clean(card.findtext("VYROBCA"))) not in CONFIG["skip_brands"]:
+            if main_first and name and (text or specs) and fold(clean(card.findtext("VYROBCA"))) in BRANDS and clean(card.findtext("EAN")) not in CEG_EANS:
                 path = [s for s in (card.findtext("STROM_PATH") or "").strip("\\").split("\\") if s.strip()]
                 brand = clean(card.findtext("VYROBCA"))
                 maker_code = clean(card.findtext("DOD_KOD"))

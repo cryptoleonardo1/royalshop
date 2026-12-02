@@ -1,0 +1,39 @@
+{
+  "note": "What the shop sells: supplier slug -> brand slugs (MVP phase 1, docs/10-mvp-b2b-plan.md). A product is on the storefront only if its (supplier, brand) pair is listed here; everything else stays in the database but is hidden and cannot be ordered. The same brand may be listed under one supplier only (NTC and BGS come from CEG). Applied to the table shop_assortment by `npx tsx scripts/sync-assortment.ts` (the product imports run it too). scripts/ag-catalog.py imports only the AG brands listed here. Not listed on purpose until the founder decides: festa-aquatic and festa-westberg (AG). Hidden for phase 2: suppliers makita, unicon, golz.",
+  "suppliers": {
+    "3gon": ["nivel-system"],
+    "ceg": [
+      "atika",
+      "battipav",
+      "bgs",
+      "cedima",
+      "eibenstock",
+      "gebol",
+      "gedore",
+      "gedore-red",
+      "gesipa",
+      "knipex",
+      "lyra",
+      "master",
+      "medved",
+      "ntc",
+      "rems",
+      "rubi",
+      "stanley",
+      "triuso"
+    ],
+    "ag-naradie": [
+      "caterpillar",
+      "esab",
+      "festa",
+      "gce",
+      "gt-line-italy",
+      "hozelock",
+      "kinex",
+      "kowax",
+      "ks-tools",
+      "tona-expert",
+      "york"
+    ]
+  }
+}

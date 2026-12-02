@@ -4,7 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Minus, Plus, ShoppingCart, Trash2, Truck } from "lucide-react";
 import { MAX_QTY, removeFromCart, setQuantity } from "@/lib/cart-store";
-import { formatEur } from "@/lib/money";
+import { formatEur, netFromGross } from "@/lib/money";
+
+// every product is sold at 23 %; used only until the server quote (with the real rate) arrives
+const DEFAULT_VAT_RATE = 23;
+import { MIN_ORDER_NET_CENTS } from "@/lib/shop-mode";
 import { formatDeliveryDate } from "@/lib/format";
 import { BladeReminder } from "./blade-reminder";
 import { useHydrated, useQuote } from "./use-quote";
@@ -64,7 +68,9 @@ export function CartView() {
                     {p?.product.name ?? line.name}
                   </Link>
                   {line.sku && <span className={css.cartLineSku}>Kód {line.sku}</span>}
-                  <span className={css.cartLineUnit}>{formatEur(unit)} / ks</span>
+                  <span className={css.cartLineUnit}>
+                    {formatEur(netFromGross(unit, p?.product.vatRate ?? DEFAULT_VAT_RATE))} bez DPH / ks
+                  </span>
                 </div>
                 <div className={css.stepper} role="group" aria-label={`Množstvo: ${line.name}`}>
                   <button
@@ -99,7 +105,9 @@ export function CartView() {
                     <Plus size={16} aria-hidden="true" />
                   </button>
                 </div>
-                <p className={css.cartLineTotal}>{formatEur(p?.lineGrossCents ?? unit * line.quantity)}</p>
+                <p className={css.cartLineTotal}>
+                  {formatEur(p?.lineNetCents ?? netFromGross(unit * line.quantity, DEFAULT_VAT_RATE))}
+                </p>
                 <button
                   type="button"
                   className={css.cartRemove}
@@ -124,7 +132,7 @@ export function CartView() {
             <dt>
               Tovar ({count} {plural(count)})
             </dt>
-            <dd>{quote ? formatEur(quote.subtotalGrossCents) : "…"}</dd>
+            <dd>{quote ? formatEur(quote.goodsNetCents) : "…"}</dd>
           </div>
           <div>
             <dt>
@@ -153,12 +161,18 @@ export function CartView() {
         {quote && (
           <>
             <p className={css.summaryTotal}>
-              <span>Spolu s DPH</span>
-              <strong>{formatEur(quote.subtotalGrossCents)}</strong>
+              <span>Spolu bez DPH</span>
+              <strong>{formatEur(quote.goodsNetCents)}</strong>
             </p>
             <p className={css.summaryNote}>
-              z toho DPH {formatEur(quote.lines.reduce((s, l) => s + l.lineVatCents, 0))} · dopravu vyberiete v pokladni
+              s DPH {formatEur(quote.subtotalGrossCents)} · dopravu vyberiete v pokladni
             </p>
+            {quote.missingToMinimumNetCents > 0 && (
+              <p className={css.fieldError} role="alert">
+                Minimálna hodnota objednávky je {formatEur(MIN_ORDER_NET_CENTS)} bez DPH. Do minima chýba{" "}
+                {formatEur(quote.missingToMinimumNetCents)} bez DPH.
+              </p>
+            )}
             <p className={css.summaryDelivery}>
               <Truck size={18} aria-hidden="true" />
               <span>
@@ -170,9 +184,15 @@ export function CartView() {
           </>
         )}
 
-        <Link href="/pokladna" className={css.btnPrimary} aria-disabled={!quote || undefined}>
-          Pokračovať k pokladni <ArrowRight size={20} aria-hidden="true" />
-        </Link>
+        {quote && quote.missingToMinimumNetCents > 0 ? (
+          <span className={css.btnPrimary} aria-disabled="true" style={{ opacity: 0.45, cursor: "not-allowed" }}>
+            Pokračovať k pokladni <ArrowRight size={20} aria-hidden="true" />
+          </span>
+        ) : (
+          <Link href="/pokladna" className={css.btnPrimary} aria-disabled={!quote || undefined}>
+            Pokračovať k pokladni <ArrowRight size={20} aria-hidden="true" />
+          </Link>
+        )}
         <Link href="/produkty" className={css.summaryBack}>
           Pokračovať v nákupe
         </Link>

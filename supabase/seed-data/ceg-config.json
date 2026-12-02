@@ -1,0 +1,13 @@
+{
+  "note": "Rules for the CEG range, read by scripts/ceg-catalog.py and src/lib/ceg-feed.ts. Selling price = feed price (PRICE_VAT, which despite its name is CEG's list price WITHOUT VAT) + markup_pct + VAT (founder 2026-12-02). Which CEG brands are sold is in shop-assortment.json. skip_name_prefixes: products left out by the start of their name (Atika scaffolding, founder). The feed has no stock: products are sold on order (in_stock = null). The feed has no weights either: the weight is read from the name or the description where it is written, otherwise guessed from the list price without VAT (weight_guess: first row whose max_net_eur is not exceeded; above the last row the weight stays empty = heaviest delivery band).",
+  "supplier_slug": "ceg",
+  "markup_pct": 25,
+  "vat_rate": 23,
+  "max_images": 3,
+  "skip_name_prefixes": ["LEŠENIE"],
+  "weight_guess": [
+    { "max_net_eur": 150, "kg": 1 },
+    { "max_net_eur": 600, "kg": 8 },
+    { "max_net_eur": 2000, "kg": 35 }
+  ]
+}

@@ -6,8 +6,9 @@ import { AlertTriangle, ArrowRight, Building2, CreditCard, Lock, Phone, Store, T
 import { placeOrder, type PlaceOrderState } from "@/lib/checkout-actions";
 import type { ShippingMethod } from "@/lib/order-state";
 import { formatEur } from "@/lib/money";
+import { B2B_ONLY, MIN_ORDER_NET_CENTS } from "@/lib/shop-mode";
 import { formatDeliveryDate } from "@/lib/format";
-import { DELIVERY_MAX_WORKDAYS, returnCostEstimate, UNAVAILABLE_REFUND_WORKDAYS } from "@/lib/legal";
+import { DELIVERY_MAX_WORKDAYS, returnCostEstimate } from "@/lib/legal";
 import { useHydrated, useQuote } from "./use-quote";
 import css from "./shop.module.css";
 
@@ -80,7 +81,9 @@ export function CheckoutForm({
   prefill?: CheckoutPrefill;
 }) {
   const hydrated = useHydrated();
-  const [customerType, setCustomerType] = useState<"person" | "company">(prefill?.customerType ?? "person");
+  const [customerType, setCustomerType] = useState<"person" | "company">(
+    B2B_ONLY ? "company" : (prefill?.customerType ?? "person"),
+  );
   const [method, setMethod] = useState<ShippingMethod | null>(null);
   const [shipDifferent, setShipDifferent] = useState(false);
   const { lines, quote, loading } = useQuote(method);
@@ -120,7 +123,9 @@ export function CheckoutForm({
           </p>
         )}
 
-        <fieldset className={css.coStep}>
+        {/* MVP phase 1 sells to companies only: the choice is not offered (src/lib/shop-mode.ts) */}
+        {B2B_ONLY && <input type="hidden" name="customerType" value="company" />}
+        <fieldset className={css.coStep} hidden={B2B_ONLY} disabled={B2B_ONLY}>
           <legend className={css.coLegend}>
             <span>01</span> Nakupujete ako
           </legend>
@@ -350,9 +355,10 @@ export function CheckoutForm({
           <div className={css.payInfo}>
             <CreditCard size={20} aria-hidden="true" />
             <p>
-              Celú sumu zaplatíte <strong>vopred</strong> kartou, Apple Pay alebo Google Pay cez Stripe. Objednávku
-              potvrdíme e-mailom, keď dodávateľ potvrdí dostupnosť. Ak stroj nebude dostupný, vrátime vám celú sumu do{" "}
-              {UNAVAILABLE_REFUND_WORKDAYS} pracovných dní. <Link href="/doprava-a-platba">Doprava a platba</Link>
+              Platíte kartou, Apple Pay alebo Google Pay cez Stripe. Sumu na karte najprv len{" "}
+              <strong>zablokujeme</strong>. Stiahneme ju, až keď u dodávateľa overíme dostupnosť a objednávku vám
+              potvrdíme e-mailom. Ak tovar dostupný nebude, blokáciu zrušíme a neplatíte nič.{" "}
+              <Link href="/doprava-a-platba">Doprava a platba</Link>
               {demoPayments && <em> Demo: platobná brána nie je pripojená, platbu len nasimulujeme.</em>}
             </p>
           </div>
@@ -385,7 +391,17 @@ export function CheckoutForm({
           Osobné údaje spracúvame podľa <Link href="/ochrana-osobnych-udajov">zásad ochrany osobných údajov</Link>.
         </p>
 
-        <button type="submit" className={css.addBig} disabled={submitting || !quote}>
+        {quote && quote.missingToMinimumNetCents > 0 && (
+          <p className={css.fieldError} role="alert">
+            Minimálna hodnota objednávky je {formatEur(MIN_ORDER_NET_CENTS)} bez DPH (bez dopravy). Do minima chýba{" "}
+            {formatEur(quote.missingToMinimumNetCents)} bez DPH.
+          </p>
+        )}
+        <button
+          type="submit"
+          className={css.addBig}
+          disabled={submitting || !quote || quote.missingToMinimumNetCents > 0}
+        >
           <Lock size={20} aria-hidden="true" />
           {submitting
             ? "Odosielam…"

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getAllProducts, getShopSettings } from "@/lib/catalog";
+import { getListing, getShopSettings } from "@/lib/catalog";
 import { ListingSkeleton, ListingView } from "@/components/shop/listing-view";
 import css from "@/components/shop/shop.module.css";
 
@@ -11,10 +11,9 @@ export const metadata: Metadata = {
 };
 
 async function AllProductsListing({ searchParams }: Pick<PageProps<"/produkty">, "searchParams">) {
-  const [sp, products, settings] = await Promise.all([searchParams, getAllProducts(), getShopSettings()]);
-  return (
-    <ListingView products={products} searchParams={sp} basePath="/produkty" handlingDays={settings.handlingDays} />
-  );
+  const [sp, settings] = await Promise.all([searchParams, getShopSettings()]);
+  const listing = await getListing({}, sp, settings.handlingDays);
+  return <ListingView listing={listing} searchParams={sp} basePath="/produkty" handlingDays={settings.handlingDays} />;
 }
 
 export default function AllProductsPage(props: PageProps<"/produkty">) {

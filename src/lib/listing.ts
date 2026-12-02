@@ -1,10 +1,12 @@
 import type { BatteryPlatform, ProductSummary } from "./catalog";
 import { deliveryDays, formatSpecValue, PLATFORM_LABEL } from "./format";
-import { discountPct } from "./pricing";
 
 // Category / listing filters driven by URL search params (shareable, work without JS).
 // Facet counts are computed per group with every *other* group applied, so an option shows
 // how many products you would get by ticking it.
+// Filtering, sorting, paging and the counts run in SQL (catalog_listing, migration 20261202000001): the
+// catalog is too large to filter in JS. This file turns URL params into the function's arguments and its
+// result into facets.
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -26,6 +28,9 @@ const PLATFORM_SLUG: Record<BatteryPlatform, string> = {
   CXT_12V: "cxt",
   none: "siet",
 };
+const PLATFORM_OF_SLUG = Object.fromEntries(
+  Object.entries(PLATFORM_SLUG).map(([platform, slug]) => [slug, platform]),
+) as Record<string, BatteryPlatform>;
 const SPEC_PREFIX = "p_";
 
 export interface Filters {
@@ -76,29 +81,73 @@ export function parseFilters(sp: SearchParams): Filters {
   };
 }
 
-type Group = "brand" | "platform" | "kit" | "sale" | "price" | "delivery" | `spec:${string}`;
+// ───────────────────────────── Arguments of catalog_listing() ─────────────────────────────
 
-function matches(p: ProductSummary, f: Filters, handlingDays: number, skip?: Group): boolean {
-  if (skip !== "brand" && f.brands.length && !f.brands.includes(p.brand.slug)) return false;
-  if (skip !== "platform" && f.platforms.length && !f.platforms.includes(PLATFORM_SLUG[p.batteryPlatform]))
-    return false;
-  if (skip !== "kit" && f.kit && (f.kit === "sada") !== p.isKit) return false;
-  if (skip !== "sale" && f.sale && discountPct(p) === 0) return false;
-  if (skip !== "price" && (f.priceMin != null || f.priceMax != null)) {
-    // A price filter can't place a product without a public price.
-    if (p.priceOnRequest) return false;
-    if (f.priceMin != null && p.priceGrossCents < f.priceMin * 100) return false;
-    if (f.priceMax != null && p.priceGrossCents > f.priceMax * 100) return false;
-  }
-  if (skip !== "delivery" && f.deliveryMax != null && deliveryDays(p.leadDays, handlingDays).max > f.deliveryMax) {
-    return false;
-  }
-  for (const [key, values] of Object.entries(f.specs)) {
-    if (skip === `spec:${key}`) continue;
-    const spec = p.specs.find((s) => s.key === key);
-    if (!spec || !values.includes(spec.value)) return false;
-  }
-  return true;
+export interface ListingArgs {
+  p_brands: string[] | null;
+  p_platforms: string[] | null;
+  p_kit: boolean | null;
+  p_sale: boolean;
+  p_price_min: number | null; // cents
+  p_price_max: number | null;
+  p_lead_max: number | null; // supplier lead time in days
+  p_specs: Record<string, string[]>;
+  p_sort: Sort;
+  p_page: number;
+  p_page_size: number;
+}
+
+const MAX_PRICE_EUR = 10_000_000;
+
+// Normalised (sorted, bounded), so equal filters give the same cache key whatever the URL order was.
+export function listingArgs(f: Filters, handlingDays: number, pageSize = PAGE_SIZE): ListingArgs {
+  const set = (values: string[]) => [...new Set(values)].sort().slice(0, 50);
+  const cents = (eur: number | null) => (eur == null ? null : Math.min(eur, MAX_PRICE_EUR) * 100);
+  return {
+    p_brands: f.brands.length ? set(f.brands) : null,
+    // an unknown platform slug still filters (to nothing) instead of being ignored
+    p_platforms: f.platforms.length ? set(f.platforms.flatMap((slug) => PLATFORM_OF_SLUG[slug] ?? [])) : null,
+    p_kit: f.kit == null ? null : f.kit === "sada",
+    p_sale: f.sale,
+    p_price_min: cents(f.priceMin),
+    p_price_max: cents(f.priceMax),
+    // business days to the customer -> supplier lead time (inverse of deliveryDays)
+    p_lead_max: f.deliveryMax == null ? null : f.deliveryMax - deliveryDays({ min: 0, max: 0 }, handlingDays).max,
+    p_specs: Object.fromEntries(
+      Object.keys(f.specs)
+        .sort()
+        .slice(0, 20)
+        .map((key) => [key, set(f.specs[key])]),
+    ),
+    p_sort: f.sort,
+    p_page: Math.min(f.page, 100_000),
+    p_page_size: pageSize,
+  };
+}
+
+// ───────────────────────────── Result of catalog_listing() ─────────────────────────────
+
+export interface RawListing {
+  scopeTotal: number; // products of the category / search before any filter
+  total: number;
+  page: number; // clamped to the last page
+  pageCount: number;
+  priceMin: number | null; // cents, of the unfiltered set
+  priceMax: number | null;
+  sale: { any: boolean; count: number };
+  kit: { hasKit: boolean; hasSolo: boolean; kit: number; solo: number };
+  brands: { slug: string; name: string; count: number }[];
+  platforms: { value: BatteryPlatform; count: number }[];
+  delivery: { leadMax: number; count: number }[];
+  specs: {
+    key: string;
+    label: string;
+    unit: string | null;
+    seen: number;
+    values: { value: string; count: number }[];
+  }[];
+  // the page, in order; ref = Omnibus reference price of a discounted product
+  items: { id: string; ref: number | null }[];
 }
 
 export interface FacetOption {
@@ -118,6 +167,7 @@ export interface Listing {
   filters: Filters;
   facets: Facet[];
   price: { min: number; max: number }; // EUR bounds of the unfiltered set
+  scopeTotal: number; // products of the category / search before any filter
   total: number;
   pageCount: number;
   items: ProductSummary[];
@@ -126,142 +176,103 @@ export interface Listing {
 
 const MAX_SPEC_OPTIONS = 8;
 
-export function buildListing(products: ProductSummary[], sp: SearchParams, handlingDays: number): Listing {
-  const f = parseFilters(sp);
-  const pool = (skip: Group) => products.filter((p) => matches(p, f, handlingDays, skip));
+export function assembleListing(raw: RawListing, f: Filters, handlingDays: number, items: ProductSummary[]): Listing {
   const facets: Facet[] = [];
 
-  const optionCounts = <T extends string>(items: ProductSummary[], key: (p: ProductSummary) => T | null) => {
-    const counts = new Map<T, number>();
-    items.forEach((p) => {
-      const k = key(p);
-      if (k != null) counts.set(k, (counts.get(k) ?? 0) + 1);
-    });
-    return counts;
-  };
-
-  // Brand
-  const brandNames = new Map(products.map((p) => [p.brand.slug, p.brand.name]));
-  if (brandNames.size > 1) {
-    const counts = optionCounts(pool("brand"), (p) => p.brand.slug);
+  if (raw.brands.length > 1) {
     facets.push({
       param: "znacka",
       label: "Značka",
       type: "checkbox",
-      options: [...brandNames].map(([value, label]) => ({
-        value,
-        label,
-        count: counts.get(value) ?? 0,
-        checked: f.brands.includes(value),
+      options: raw.brands.map((b) => ({
+        value: b.slug,
+        label: b.name,
+        count: b.count,
+        checked: f.brands.includes(b.slug),
       })),
     });
   }
 
-  // Battery platform
-  const platforms = new Set(products.map((p) => p.batteryPlatform));
-  if (platforms.size > 1) {
-    const counts = optionCounts(pool("platform"), (p) => PLATFORM_SLUG[p.batteryPlatform]);
+  if (raw.platforms.length > 1) {
+    const counts = new Map(raw.platforms.map((p) => [p.value, p.count]));
     const order: BatteryPlatform[] = ["LXT_18V", "XGT_40V", "CXT_12V", "none"];
     facets.push({
       param: "platforma",
       label: "Batériová platforma",
       type: "checkbox",
       options: order
-        .filter((pl) => platforms.has(pl))
+        .filter((pl) => counts.has(pl))
         .map((pl) => ({
           value: PLATFORM_SLUG[pl],
           label: pl === "none" ? "Sieťové a motorové" : PLATFORM_LABEL[pl],
-          count: counts.get(PLATFORM_SLUG[pl]) ?? 0,
+          count: counts.get(pl) ?? 0,
           checked: f.platforms.includes(PLATFORM_SLUG[pl]),
         })),
     });
   }
 
   // Kit vs. solo (only meaningful for cordless tools)
-  const cordless = products.filter((p) => p.batteryPlatform !== "none");
-  if (cordless.some((p) => p.isKit) && cordless.some((p) => !p.isKit)) {
-    const counts = optionCounts(pool("kit"), (p) => (p.batteryPlatform === "none" ? null : p.isKit ? "sada" : "solo"));
+  if (raw.kit.hasKit && raw.kit.hasSolo) {
     facets.push({
       param: "vybava",
       label: "Výbava",
       type: "radio",
       options: [
-        { value: "sada", label: "Sada s batériami", count: counts.get("sada") ?? 0, checked: f.kit === "sada" },
-        { value: "solo", label: "Bez batérií (solo)", count: counts.get("solo") ?? 0, checked: f.kit === "solo" },
+        { value: "sada", label: "Sada s batériami", count: raw.kit.kit, checked: f.kit === "sada" },
+        { value: "solo", label: "Bez batérií (solo)", count: raw.kit.solo, checked: f.kit === "solo" },
       ],
     });
   }
 
-  // Delivery time
-  const deliveryMaxes = [...new Set(products.map((p) => deliveryDays(p.leadDays, handlingDays).max))].sort(
-    (a, b) => a - b,
-  );
-  if (deliveryMaxes.length > 1) {
-    const deliveryPool = pool("delivery");
+  // Delivery time: "within N days" for every distinct time except the longest one (that is everything)
+  const delivery = raw.delivery
+    .map((d) => ({ days: deliveryDays({ min: d.leadMax, max: d.leadMax }, handlingDays).max, count: d.count }))
+    .sort((a, b) => a.days - b.days);
+  if (delivery.length > 1) {
     facets.push({
       param: "dodanie",
       label: "Dodanie",
       type: "radio",
-      options: deliveryMaxes.slice(0, -1).map((days) => ({
+      options: delivery.slice(0, -1).map(({ days }) => ({
         value: String(days),
         label: days === 1 ? "Do 1 pracovného dňa" : `Do ${days} pracovných dní`,
-        count: deliveryPool.filter((p) => deliveryDays(p.leadDays, handlingDays).max <= days).length,
+        count: delivery.filter((d) => d.days <= days).reduce((sum, d) => sum + d.count, 0),
         checked: f.deliveryMax === days,
       })),
     });
   }
 
-  // Sale
-  if (products.some((p) => discountPct(p) > 0)) {
-    const count = pool("sale").filter((p) => discountPct(p) > 0).length;
+  if (raw.sale.any) {
     facets.push({
       param: "akcia",
       label: "Akcia",
       type: "checkbox",
-      options: [{ value: "1", label: "Len zľavnené", count, checked: f.sale }],
+      options: [{ value: "1", label: "Len zľavnené", count: raw.sale.count, checked: f.sale }],
     });
   }
 
   // Filterable technical parameters with a small set of distinct values in this listing
-  const specKeys = new Map<string, { label: string; unit: string | null; values: Set<string>; seen: number }>();
-  products.forEach((p) =>
-    p.specs
-      .filter((s) => s.isFilterable)
-      .forEach((s) => {
-        const entry = specKeys.get(s.key) ?? { label: s.label, unit: s.unit, values: new Set<string>(), seen: 0 };
-        entry.values.add(s.value);
-        entry.seen++;
-        specKeys.set(s.key, entry);
-      }),
-  );
-  for (const [key, entry] of specKeys) {
-    const isFlag = entry.values.size === 1 && entry.seen < products.length; // e.g. "Bezuhlíkový motor: áno"
-    if (entry.seen < 2 || entry.values.size > MAX_SPEC_OPTIONS || (entry.values.size < 2 && !isFlag)) continue;
-    const counts = optionCounts(pool(`spec:${key}`), (p) => p.specs.find((s) => s.key === key)?.value ?? null);
-    const selected = f.specs[key] ?? [];
-    const values = [...entry.values].sort((a, b) => {
-      const na = Number(a);
-      const nb = Number(b);
-      return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : a.localeCompare(b, "sk");
+  for (const spec of [...raw.specs].sort((a, b) => a.label.localeCompare(b.label, "sk"))) {
+    const isFlag = spec.values.length === 1 && spec.seen < raw.scopeTotal; // e.g. "Bezuhlíkový motor: áno"
+    if (spec.seen < 2 || spec.values.length > MAX_SPEC_OPTIONS || (spec.values.length < 2 && !isFlag)) continue;
+    const selected = f.specs[spec.key] ?? [];
+    const values = [...spec.values].sort((a, b) => {
+      const na = Number(a.value);
+      const nb = Number(b.value);
+      return Number.isFinite(na) && Number.isFinite(nb) ? na - nb : a.value.localeCompare(b.value, "sk");
     });
     facets.push({
-      param: SPEC_PREFIX + key,
-      label: stripParens(entry.label),
+      param: SPEC_PREFIX + spec.key,
+      label: stripParens(spec.label),
       type: "checkbox",
-      options: values.map((value) => ({
-        value,
-        label: formatSpecValue(value, entry.unit),
-        count: counts.get(value) ?? 0,
-        checked: selected.includes(value),
+      options: values.map((v) => ({
+        value: v.value,
+        label: formatSpecValue(v.value, spec.unit),
+        count: v.count,
+        checked: selected.includes(v.value),
       })),
     });
   }
-
-  const filtered = products.filter((p) => matches(p, f, handlingDays));
-  const sorted = sortProducts(filtered, f.sort);
-  const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  const page = Math.min(f.page, pageCount);
-  const prices = products.filter((p) => !p.priceOnRequest).map((p) => p.priceGrossCents);
 
   const activeCount =
     f.brands.length +
@@ -273,15 +284,16 @@ export function buildListing(products: ProductSummary[], sp: SearchParams, handl
     Object.values(f.specs).reduce((s, v) => s + v.length, 0);
 
   return {
-    filters: { ...f, page },
+    filters: { ...f, page: raw.page },
     facets,
     price: {
-      min: prices.length ? Math.floor(Math.min(...prices) / 100) : 0,
-      max: prices.length ? Math.ceil(Math.max(...prices) / 100) : 0,
+      min: raw.priceMin != null ? Math.floor(raw.priceMin / 100) : 0,
+      max: raw.priceMax != null ? Math.ceil(raw.priceMax / 100) : 0,
     },
-    total: sorted.length,
-    pageCount,
-    items: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    scopeTotal: raw.scopeTotal,
+    total: raw.total,
+    pageCount: raw.pageCount,
+    items,
     activeCount,
   };
 }
@@ -298,29 +310,6 @@ export function pagerPages(page: number, pageCount: number): (number | null)[] {
 // "Hmotnosť (EPTA)" → "Hmotnosť" so differently labelled weights read as one filter.
 function stripParens(label: string): string {
   return label.replace(/\s*\([^)]*\)\s*$/, "");
-}
-
-function sortProducts(items: ProductSummary[], sort: Sort): ProductSummary[] {
-  const out = [...items];
-  switch (sort) {
-    // Price-on-request products go last in both price orders.
-    case "cena-asc":
-      return out.sort((a, b) => Number(a.priceOnRequest) - Number(b.priceOnRequest) || a.priceGrossCents - b.priceGrossCents);
-    case "cena-desc":
-      return out.sort((a, b) => Number(a.priceOnRequest) - Number(b.priceOnRequest) || b.priceGrossCents - a.priceGrossCents);
-    case "zlava":
-      return out.sort((a, b) => discountPct(b) - discountPct(a) || a.priceGrossCents - b.priceGrossCents);
-    case "nazov":
-      return out.sort((a, b) => a.name.localeCompare(b.name, "sk"));
-    default:
-      // featured first, then products with photos, then by name
-      return out.sort(
-        (a, b) =>
-          Number(b.isFeatured) - Number(a.isFeatured) ||
-          Number(!!b.image) - Number(!!a.image) ||
-          a.name.localeCompare(b.name, "sk"),
-      );
-  }
 }
 
 // Builds a listing URL from the current params with some keys replaced (null removes the key).

@@ -52,6 +52,8 @@ export interface OrderDetail {
   contractPlace: ContractPlace;
   // money was received at some point (refunds included)
   paid: boolean;
+  // the amount is only held on the card (manual capture), charged when we confirm the order
+  held: boolean;
   items: { name: string; sku: string | null; quantity: number; lineGrossCents: number }[];
   // latest time the order reached each status
   reachedAt: Partial<Record<OrderStatus, string>>;
@@ -100,6 +102,7 @@ export function toOrderDetail(r: any): OrderDetail {
     reservedAt: r.reserved_at,
     contractPlace: r.contract_place,
     paid: !["unpaid", "cancelled", "failed"].includes(r.payment_status),
+    held: r.payment_status === "authorized",
     items: (r.items ?? []).map((i: any) => ({
       name: i.name,
       sku: i.sku,

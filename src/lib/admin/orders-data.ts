@@ -175,7 +175,7 @@ export async function getOrderDetail(number: string) {
     .from("orders")
     .select(
       `*, items:order_items(id, name, sku, quantity, unit_price_gross_cents, vat_rate, line_net_cents, line_gross_cents,
-         purchase_price_net_cents, serial_number, supplier:suppliers(name)),
+         purchase_price_net_cents, serial_number, supplier:suppliers(slug, name), product:products(slug)),
        history:order_status_history(id, from_status, to_status, changed_by, note, created_at),
        payments(id, provider, status, amount_cents, refunded_cents, captured_at, authorized_at, stripe_payment_intent_id, stripe_checkout_session_id, created_at),
        shipments(carrier, tracking_number, tracking_url, shipped_at, delivered_at),

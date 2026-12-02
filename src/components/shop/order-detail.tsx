@@ -106,12 +106,20 @@ export function OrderDetailView({
               <Check size={26} strokeWidth={3} />
             </span>
             <div>
-              <p className={css.testTitle}>Zaplatené</p>
-              <p>
-                Platbu {formatEur(order.totalGrossCents)} sme prijali. Teraz overíme dostupnosť u dodávateľa (zvyčajne
-                do 1 pracovného dňa) a pošleme vám potvrdenie objednávky. Ak stroj nebude dostupný, celú sumu vám
-                vrátime.
-              </p>
+              <p className={css.testTitle}>{order.held ? "Suma zablokovaná na karte" : "Zaplatené"}</p>
+              {order.held ? (
+                <p>
+                  Sumu {formatEur(order.totalGrossCents)} sme na vašej karte zatiaľ len zablokovali. Teraz overíme
+                  dostupnosť u dodávateľa (zvyčajne do 1 pracovného dňa). Po potvrdení objednávky sumu stiahneme a
+                  pošleme vám faktúru. Ak tovar dostupný nebude, blokáciu zrušíme a neplatíte nič.
+                </p>
+              ) : (
+                <p>
+                  Platbu {formatEur(order.totalGrossCents)} sme prijali. Teraz overíme dostupnosť u dodávateľa
+                  (zvyčajne do 1 pracovného dňa) a pošleme vám potvrdenie objednávky. Ak tovar nebude dostupný, celú
+                  sumu vám vrátime.
+                </p>
+              )}
             </div>
           </section>
         )}

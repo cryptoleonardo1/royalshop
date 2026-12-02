@@ -10,6 +10,8 @@ import type { ShippingMethod } from "@/lib/order-state";
 import { fetchPricedProducts, markOrderPaid } from "@/lib/orders";
 import { isDemoPayments, stripe } from "@/lib/stripe";
 import { getCustomer } from "@/lib/account/auth";
+import { formatEur } from "@/lib/money";
+import { B2B_ONLY, MIN_ORDER_NET_CENTS } from "@/lib/shop-mode";
 
 // Every write here touches money or order state, so it runs server-side with the service role.
 
@@ -49,10 +51,19 @@ export async function placeOrder(_prev: PlaceOrderState, form: FormData): Promis
   const parsed = parseCheckout(form);
   if (!parsed.ok) return { errors: parsed.errors, message: "Skontrolujte zvýraznené polia." };
   const input = parsed.data;
+  // MVP phase 1: companies only. The browser form does not offer "person"; this is the authoritative check.
+  if (B2B_ONLY && input.customerType !== "company") {
+    return { errors: { customerType: "Objednávať môžu len firmy a živnostníci (s IČO)." }, message: "Objednávať môžu len firmy a živnostníci (s IČO)." };
+  }
 
   const { quote, products } = await quoteFor(input.lines, input.shippingMethod);
   if (quote.missing.length > 0 || quote.lines.length === 0) {
     return { message: "Niektoré produkty v košíku už nepredávame alebo nie sú skladom. Vráťte sa do košíka a skontrolujte ho." };
+  }
+  if (quote.missingToMinimumNetCents > 0) {
+    return {
+      message: `Minimálna hodnota objednávky je ${formatEur(MIN_ORDER_NET_CENTS)} bez DPH (bez dopravy). Do minima chýba ${formatEur(quote.missingToMinimumNetCents)} bez DPH.`,
+    };
   }
   if (quote.method !== input.shippingMethod) {
     return { errors: { shippingMethod: "Tento spôsob dopravy nie je pre váš košík dostupný." } };
@@ -142,8 +153,9 @@ export async function placeOrder(_prev: PlaceOrderState, form: FormData): Promis
   redirect(url);
 }
 
-// Creates a Stripe Checkout session (charged immediately) for a pending order and returns where to send
-// the customer. In demo payment mode it returns the order page, which offers a simulated payment.
+// Creates a Stripe Checkout session for a pending order and returns where to send the customer. The amount
+// is only held on the card (capture_method: manual); it is charged when the admin confirms the order after the
+// supplier confirmed the goods, and released if the order is cancelled (docs/10-mvp-b2b-plan.md). In demo payment mode it returns the order page, which offers a simulated payment.
 async function startPayment(orderId: string): Promise<string> {
   const db = createAdminClient();
   const { data: order, error } = await db
@@ -192,6 +204,7 @@ async function startPayment(orderId: string): Promise<string> {
     client_reference_id: order.id,
     metadata: { order_id: order.id, order_number: order.order_number },
     payment_intent_data: {
+      capture_method: "manual",
       metadata: { order_id: order.id, order_number: order.order_number },
       description: `Objednávka ${order.order_number}`,
     },
@@ -245,8 +258,8 @@ export async function payOrder(form: FormData): Promise<void> {
     await markOrderPaid(
       db,
       order.id,
-      { checkoutSessionId: sessionId, paymentIntentId: null },
-      "Testovacia platba (demo režim bez Stripe)",
+      { checkoutSessionId: sessionId, paymentIntentId: null, held: true },
+      "Testovacia blokácia sumy (demo režim bez Stripe)",
     );
     redirect(`${orderPath}&platba=ok`);
   }

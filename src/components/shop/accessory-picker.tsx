@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ProductSummary } from "@/lib/catalog";
 import { formatSpecValue } from "@/lib/format";
-import { formatEur } from "@/lib/money";
+import { formatEur, netFromGross } from "@/lib/money";
 import { AddToCartButton } from "./cart-buttons";
 import { Placeholder } from "./placeholder";
 import css from "./shop.module.css";
@@ -50,7 +50,7 @@ export function AccessoryPicker({
                 )}
               </div>
               <div className={css.pickerBuy}>
-                <p className={css.pickerPrice}>{formatEur(a.priceGrossCents)}</p>
+                <p className={css.pickerPrice}>{formatEur(netFromGross(a.priceGrossCents, a.vatRate))} bez DPH</p>
                 <AddToCartButton
                   item={{ slug: a.slug, name: a.name, sku: a.sku, priceGrossCents: a.priceGrossCents, image: a.image?.path ?? null }}
                 />

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import {
   getCategories,
   getCategoryContext,
-  getCategoryProducts,
+  getListing,
   getNavCategories,
   getShopSettings,
 } from "@/lib/catalog";
@@ -79,20 +79,25 @@ async function CategoryHeader({ params }: Pick<PageProps<"/kategoria/[slug]">, "
 
 async function CategoryListing({ params, searchParams }: PageProps<"/kategoria/[slug]">) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
-  const [products, settings] = await Promise.all([getCategoryProducts(slug), getShopSettings()]);
+  const settings = await getShopSettings();
+  const [listing, engines] = await Promise.all([
+    getListing({ category: slug }, sp, settings.handlingDays),
+    // every engine we sell, to link the rows of the price list (a small category)
+    slug === ENGINE_CATEGORY ? getListing({ category: slug }, {}, settings.handlingDays, 500) : null,
+  ]);
   return (
     <>
       <ListingView
-        products={products}
+        listing={listing}
         searchParams={sp}
         basePath={`/kategoria/${slug}`}
         handlingDays={settings.handlingDays}
       />
-      {slug === ENGINE_CATEGORY && (
+      {engines && (
         <HondaEnginePriceList
           offered={
             new Map(
-              products
+              engines.items
                 .filter((p) => p.sku)
                 .map((p) => [p.sku!, { slug: p.slug, name: p.name, image: p.image?.path ?? null }]),
             )

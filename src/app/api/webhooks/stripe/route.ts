@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { markOrderPaid, markPaymentAbandoned, recordRefund } from "@/lib/orders";
+import { checkoutPaymentState, markOrderPaid, markPaymentAbandoned, recordRefund } from "@/lib/orders";
 import { stripe } from "@/lib/stripe";
 
 // Stripe → order state. Every event is stored once in payment_events (idempotency); handlers are
@@ -34,15 +34,17 @@ export async function POST(request: Request) {
       case "checkout.session.completed": {
         const session = event.data.object;
         const orderId = session.metadata?.order_id;
-        // card payments are "paid" here; anything else (delayed methods) is not enabled in Checkout
-        if (orderId && session.payment_status === "paid") {
-          const pi =
-            typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
+        // card payments only (delayed methods are not enabled in Checkout): held on the card (manual
+        // capture) or, for sessions created before the hold was introduced, charged
+        const { state, paymentIntentId } = orderId
+          ? await checkoutPaymentState(session)
+          : { state: null, paymentIntentId: null };
+        if (orderId && state) {
           await markOrderPaid(
             db,
             orderId,
-            { checkoutSessionId: session.id, paymentIntentId: pi },
-            "Stripe: zaplatené",
+            { checkoutSessionId: session.id, paymentIntentId, held: state === "held" },
+            state === "held" ? "Stripe: suma zablokovaná na karte" : "Stripe: zaplatené",
           );
         }
         break;

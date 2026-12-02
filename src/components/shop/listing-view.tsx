@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, SearchX, X } from "lucide-react";
-import type { ProductSummary } from "@/lib/catalog";
-import { buildListing, listingHref, listingHrefWithout, pagerPages, type SearchParams } from "@/lib/listing";
+import { listingHref, listingHrefWithout, pagerPages, type Listing, type SearchParams } from "@/lib/listing";
 import { ProductGrid } from "./product-card";
 import { FilterPanel, SortSelect } from "./filters";
 import { PageLink } from "./listing-nav";
@@ -10,20 +9,20 @@ import css from "./shop.module.css";
 const plural = (n: number) => (n === 1 ? "produkt" : n >= 2 && n <= 4 ? "produkty" : "produktov");
 
 export function ListingView({
-  products,
+  listing,
   searchParams,
   basePath,
   handlingDays,
   keep = [],
 }: {
-  products: ProductSummary[];
+  // one page with its facets, from getListing() (src/lib/catalog.ts)
+  listing: Listing;
   searchParams: SearchParams;
   basePath: string;
   handlingDays: number;
   // search params that are part of the page itself (e.g. "q" on search) and survive "clear filters"
   keep?: string[];
 }) {
-  const listing = buildListing(products, searchParams, handlingDays);
   const { filters, facets, total, pageCount, items } = listing;
   const keepParams = Object.fromEntries(
     [...keep, "zoradit"].flatMap((k) => {

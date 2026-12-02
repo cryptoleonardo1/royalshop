@@ -10,12 +10,12 @@ describe("AG náradie feed rules", () => {
     expect(agGrossCents(0)).toBe(0);
   });
 
-  it("lists a product only when it is in stock and not below the minimum price", () => {
-    expect(AG_MIN_PRICE_CENTS).toBe(5000);
+  it("lists a product only when it is in stock (no price floor since the B2B MVP)", () => {
+    expect(AG_MIN_PRICE_CENTS).toBe(0);
     expect(agOffer(53.6, 2)).toEqual({ priceGrossCents: 8241, inStock: true, isListed: true });
     expect(agOffer(53.6, 0)).toEqual({ priceGrossCents: 8241, inStock: false, isListed: false });
-    expect(agOffer(32.517, 5)).toEqual({ priceGrossCents: 4999, inStock: true, isListed: false });
-    expect(agOffer(0, 5).inStock).toBe(false);
+    expect(agOffer(1.425, 5)).toEqual({ priceGrossCents: 219, inStock: true, isListed: true });
+    expect(agOffer(0, 5)).toEqual({ priceGrossCents: 0, inStock: false, isListed: false });
   });
 
   it("reads codes, stock and prices from the price feed", () => {

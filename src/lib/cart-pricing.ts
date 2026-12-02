@@ -1,5 +1,6 @@
 import { computeLine, computeTotals, type Totals } from "./money";
 import type { ShippingMethod } from "./order-state";
+import { MIN_ORDER_NET_CENTS } from "./shop-mode";
 import {
   availableMethods,
   estimateDelivery,
@@ -49,6 +50,10 @@ export interface Quote {
   lines: QuoteLine[];
   missing: string[]; // slugs no longer sold
   subtotalGrossCents: number;
+  // goods without VAT and without delivery: what the minimum order is measured on
+  goodsNetCents: number;
+  // how much (without VAT) is missing to the minimum order; 0 = the order can be placed
+  missingToMinimumNetCents: number;
   method: ShippingMethod;
   shippingCents: number;
   weightKg: number | null; // null = a product without a weight (priced in the heaviest band)
@@ -117,6 +122,7 @@ export function buildQuote({ lines, products, settings, method, now = new Date()
   }
 
   const subtotal = quoteLines.reduce((s, l) => s + l.lineGrossCents, 0);
+  const goodsNetCents = quoteLines.reduce((s, l) => s + l.lineNetCents, 0);
   const methods = availableMethods(quoteLines.map((l) => l.product.shippingClass));
   const chosen: ShippingMethod = method && methods.includes(method) ? method : methods[0];
   const leadMax = quoteLines.map((l) => l.product.leadDaysMax);
@@ -147,6 +153,8 @@ export function buildQuote({ lines, products, settings, method, now = new Date()
     lines: quoteLines,
     missing,
     subtotalGrossCents: subtotal,
+    goodsNetCents,
+    missingToMinimumNetCents: quoteLines.length ? Math.max(0, MIN_ORDER_NET_CENTS - goodsNetCents) : 0,
     method: chosen,
     shippingCents,
     weightKg,

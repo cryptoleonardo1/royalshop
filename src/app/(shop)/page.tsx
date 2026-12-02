@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Check, GraduationCap, MessageSquareText, Wrench } from "lucide-react";
 import {
-  getAllProducts,
   getBrands,
   getCategories,
   getFeaturedProducts,
+  getLeadDaysRange,
   getSaleProducts,
   getNavCategories,
   getShopSettings,
 } from "@/lib/catalog";
-import { BLADE_CATEGORY, isAccessory } from "@/lib/accessories";
+import { BLADE_CATEGORY } from "@/lib/accessories";
 import { deliveryDays } from "@/lib/format";
 import { formatEur } from "@/lib/money";
 import { cheapestRateCents } from "@/lib/shipping";
@@ -70,13 +70,13 @@ const brandsFirst = <T extends { slug: string }>(brands: T[]) => [
 ];
 
 export default async function HomePage() {
-  const [settings, categories, featured, sale, brands, all, allCategories] = await Promise.all([
+  const [settings, categories, featured, sale, brands, lead, allCategories] = await Promise.all([
     getShopSettings(),
     getNavCategories(),
     getFeaturedProducts(6),
     getSaleProducts(3),
     getBrands(),
-    getAllProducts(),
+    getLeadDaysRange(),
     getCategories(),
   ]);
   // what a category tile holds: its non-empty subcategories, in menu order
@@ -84,15 +84,8 @@ export default async function HomePage() {
     allCategories.filter((c) => c.parentId === id && c.productCount > 0).map((c) => c.name);
 
   const singleBrand = brands.length === 1 ? brands[0] : null;
-  // in menu order, so the grid reads like the category tiles above it
-  const navIndex = (slug: string) => categories.findIndex((c) => c.slug === slug);
-  const machines = all
-    .filter((p) => !isAccessory(p))
-    .sort((a, b) => navIndex(a.category.slug) - navIndex(b.category.slug));
-  const ticketProduct = featured.find((p) => p.sku) ?? all[0];
-  const spans = all.map((p) => deliveryDays(p.leadDays, settings.handlingDays));
-  const fastest = Math.min(...spans.map((d) => d.min));
-  const slowest = Math.max(...spans.map((d) => d.max));
+  const ticketProduct = featured.find((p) => p.sku) ?? featured[0];
+  const { min: fastest, max: slowest } = deliveryDays(lead, settings.handlingDays);
   const usps = [
     {
       title: "Od výrobcov",
@@ -147,7 +140,7 @@ export default async function HomePage() {
                 Nakupovať stroje <ArrowRight size={20} aria-hidden="true" />
               </Link>
               <a href="#odporucane" className={css.btnGhost}>
-                {singleBrand ? "Všetky stroje" : "Odporúčané stroje"}
+                Odporúčané stroje
               </a>
             </div>
             <ul className={`${css.heroFacts} ${css.rise}`} style={delay(7)}>
@@ -269,7 +262,7 @@ export default async function HomePage() {
                   <span className={css.brandName}>{singleBrand.name}</span>
                   <span className={css.brandCats}>{singleBrand.categories.join(" · ")}</span>
                   <span className={css.catCount}>
-                    {count(machines.length, "stroj", "stroje", "strojov")} <ArrowRight size={18} aria-hidden="true" />
+                    {count(singleBrand.productCount, "produkt", "produkty", "produktov")} <ArrowRight size={18} aria-hidden="true" />
                   </span>
                 </Link>
               </li>
@@ -316,13 +309,13 @@ export default async function HomePage() {
           <div className={css.sectionHead}>
             <span className={css.tape}>03 / Výber</span>
             <h2 id="featured-title" className={css.h2}>
-              {singleBrand ? "Všetky stroje" : "Odporúčané stroje"}
+              Odporúčané stroje
             </h2>
             <Link href="/produkty" className={css.headLink}>
               Všetky produkty <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
-          <ProductGrid products={singleBrand ? machines : featured} handlingDays={settings.handlingDays} />
+          <ProductGrid products={featured} handlingDays={settings.handlingDays} />
         </div>
       </section>
 

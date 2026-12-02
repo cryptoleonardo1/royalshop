@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { Search } from "lucide-react";
-import { getShopSettings, searchProducts } from "@/lib/catalog";
+import { getListing, getShopSettings } from "@/lib/catalog";
 import { ListingSkeleton, ListingView } from "@/components/shop/listing-view";
 import css from "@/components/shop/shop.module.css";
 
@@ -14,7 +14,8 @@ const firstParam = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0
 async function SearchResults({ searchParams }: Pick<PageProps<"/hladat">, "searchParams">) {
   const sp = await searchParams;
   const q = firstParam(sp.q).slice(0, 100);
-  const [products, settings] = await Promise.all([q ? searchProducts(q) : Promise.resolve([]), getShopSettings()]);
+  const settings = await getShopSettings();
+  const listing = q ? await getListing({ query: q }, sp, settings.handlingDays) : null;
 
   return (
     <>
@@ -40,9 +41,9 @@ async function SearchResults({ searchParams }: Pick<PageProps<"/hladat">, "searc
         </Form>
       </header>
 
-      {q && products.length > 0 ? (
+      {listing && listing.scopeTotal > 0 ? (
         <ListingView
-          products={products}
+          listing={listing}
           searchParams={sp}
           basePath="/hladat"
           handlingDays={settings.handlingDays}

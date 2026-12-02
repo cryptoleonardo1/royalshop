@@ -131,10 +131,11 @@ export function ProductCard({
                   <s>{formatEur(ref)}</s> <span className={css.wasNote}>najnižšia cena za 30 dní</span>
                 </p>
               )}
+              {/* B2B: the main price is without VAT */}
               <p className={css.priceBig}>
-                {formatEur(p.priceGrossCents)} <span className={css.vat}>s DPH</span>
+                {formatEur(netFromGross(p.priceGrossCents, p.vatRate))} <span className={css.vat}>bez DPH</span>
               </p>
-              <p className={css.priceNet}>{formatEur(netFromGross(p.priceGrossCents, p.vatRate))} bez DPH</p>
+              <p className={css.priceNet}>{formatEur(p.priceGrossCents)} s DPH</p>
             </div>
 
             {p.inStock === false ? (

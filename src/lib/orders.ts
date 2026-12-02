@@ -3,7 +3,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { canTransition, type OrderStatus, type ShippingMethod } from "./order-state";
 import type { PricedProduct } from "./cart-pricing";
 import { productImageUrl } from "./product-image";
-import { isShopBrand } from "./shop-brands";
 import { stripe } from "./stripe";
 
 // Server-side order writes (service role). Status changes go through transitionOrder so the
@@ -53,23 +52,26 @@ async function loadOrderRef(db: Db, orderId: string): Promise<OrderRef | null> {
   return data as OrderRef | null;
 }
 
-// Paid (Stripe checkout.session.completed with payment_status "paid", or the demo payment). The card is
-// charged at checkout (docs/06 §1.1); the contract is concluded later by "Potvrdenie objednávky".
+// Stripe Checkout finished (checkout.session.completed), or the demo payment. Since the B2B MVP
+// (docs/10-mvp-b2b-plan.md) the amount is only HELD on the card (capture_method: manual): `held` = true records
+// the payment as authorized, and the admin step "Potvrdená" captures it once the supplier confirms the goods
+// (captureHeldPayments in src/lib/admin/order-actions.ts). The order moves to "paid" either way, which here
+// means "payment secured, availability being confirmed". A hold lapses after about 7 days.
 // Idempotent: replays of the same event leave the order untouched.
 export async function markOrderPaid(
   db: Db,
   orderId: string,
-  payment: { checkoutSessionId: string; paymentIntentId: string | null },
+  payment: { checkoutSessionId: string; paymentIntentId: string | null; held?: boolean },
   note: string,
 ): Promise<void> {
   const now = new Date().toISOString();
   const upd = await db
     .from("payments")
     .update({
-      status: "captured",
+      status: payment.held ? "authorized" : "captured",
       stripe_payment_intent_id: payment.paymentIntentId,
       authorized_at: now,
-      captured_at: now,
+      captured_at: payment.held ? null : now,
     })
     .eq("stripe_checkout_session_id", payment.checkoutSessionId)
     .eq("status", "pending");
@@ -77,7 +79,22 @@ export async function markOrderPaid(
 
   const order = await loadOrderRef(db, orderId);
   if (!order || order.status !== "pending_payment") return;
-  await transitionOrder(db, order, "paid", { note, patch: { payment_status: "paid" } });
+  await transitionOrder(db, order, "paid", { note, patch: { payment_status: payment.held ? "authorized" : "paid" } });
+}
+
+// What a completed Checkout session means for the money: "held" (authorized, waiting for our capture),
+// "paid" (charged), or null (not paid: nothing to record). With manual capture the payment_status of the
+// session does not say "paid", so the payment intent decides.
+export async function checkoutPaymentState(session: {
+  payment_status: string;
+  payment_intent: string | { id: string } | null;
+}): Promise<{ state: "held" | "paid" | null; paymentIntentId: string | null }> {
+  const paymentIntentId =
+    typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
+  if (!stripe || !paymentIntentId) return { state: session.payment_status === "paid" ? "paid" : null, paymentIntentId };
+  const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
+  const state = intent.status === "requires_capture" ? "held" : intent.status === "succeeded" ? "paid" : null;
+  return { state, paymentIntentId };
 }
 
 // A checkout session expired or its payment intent was cancelled. The order is cancelled only if
@@ -137,8 +154,8 @@ export async function recordRefund(
 }
 
 // Current prices straight from the database (not the page cache): this is what an order is charged.
-// Price-on-request products, hidden brands and products out of stock at the supplier are left out, so a cart
-// line for one is reported as no longer available.
+// Price-on-request products, products outside the assortment (view shop_products) and products out of stock at
+// the supplier are left out, so a cart line for one is reported as no longer available.
 export async function fetchPricedProducts(
   db: Db,
   slugs: string[],
@@ -146,23 +163,20 @@ export async function fetchPricedProducts(
   const map = new Map<string, PricedProduct & { purchaseNetCents: number | null }>();
   if (slugs.length === 0) return map;
   const { data, error } = await db
-    .from("products")
+    .from("shop_products")
     .select(
       `id, slug, name, sku, ean, price_gross_cents, vat_rate, shipping_class, weight_kg, supplier_id,
        supplier:suppliers(lead_time_days_max),
-       brand:brands(slug),
        images:product_images(path, sort_order),
        cost:product_costs(purchase_price_net_cents)`,
     )
     .in("slug", slugs.slice(0, 100))
-    .eq("status", "active")
     .eq("price_on_request", false)
     // not in stock at the supplier = cannot be ordered (null: the supplier does not report stock)
     .or("in_stock.is.null,in_stock.eq.true");
   if (error) throw new Error(`Pricing failed: ${error.message}`);
   /* eslint-disable @typescript-eslint/no-explicit-any */
   for (const r of data as any[]) {
-    if (!isShopBrand(r.brand?.slug)) continue;
     const images = [...(r.images ?? [])].sort((a: any, b: any) => a.sort_order - b.sort_order);
     const cost = Array.isArray(r.cost) ? r.cost[0] : r.cost;
     map.set(r.slug, {
@@ -190,13 +204,13 @@ export async function fetchPricedProducts(
 export async function confirmCheckoutReturn(db: Db, orderId: string, sessionId: string): Promise<void> {
   if (!stripe || !sessionId.startsWith("cs_")) return;
   const session = await stripe.checkout.sessions.retrieve(sessionId);
-  if (session.metadata?.order_id !== orderId || session.status !== "complete" || session.payment_status !== "paid") return;
-  const paymentIntentId =
-    typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
+  if (session.metadata?.order_id !== orderId || session.status !== "complete") return;
+  const { state, paymentIntentId } = await checkoutPaymentState(session);
+  if (!state) return;
   await markOrderPaid(
     db,
     orderId,
-    { checkoutSessionId: session.id, paymentIntentId },
-    "Stripe: zaplatené (návrat z Checkout)",
+    { checkoutSessionId: session.id, paymentIntentId, held: state === "held" },
+    state === "held" ? "Stripe: suma zablokovaná na karte (návrat z Checkout)" : "Stripe: zaplatené (návrat z Checkout)",
   );
 }

@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { ProductSummary } from "./catalog";
 import { deliveryDays, foldText, formatDeliveryDate, formatSpecValue, workDaysText } from "./format";
-import { buildListing, listingHref, listingHrefWithout, pagerPages, parseFilters } from "./listing";
+import {
+  assembleListing,
+  listingArgs,
+  listingHref,
+  listingHrefWithout,
+  pagerPages,
+  parseFilters,
+  type RawListing,
+} from "./listing";
 import { discountPct, referencePrice } from "./pricing";
 
 function product(over: Partial<ProductSummary> & { slug: string }): ProductSummary {
@@ -29,30 +37,35 @@ function product(over: Partial<ProductSummary> & { slug: string }): ProductSumma
   };
 }
 
-const products = [
-  product({
-    slug: "a",
-    batteryPlatform: "LXT_18V",
-    isKit: true,
-    priceGrossCents: 50000,
-    specs: [{ key: "voltage", label: "Napätie", value: "18", unit: "V", isFilterable: true }],
-  }),
-  product({
-    slug: "b",
-    batteryPlatform: "XGT_40V",
-    priceGrossCents: 80000,
-    compareAtPriceCents: 90000,
-    lowestPrice30dCents: 90000,
-    specs: [{ key: "voltage", label: "Napätie", value: "40", unit: "V", isFilterable: true }],
-  }),
-  product({
-    slug: "c",
-    brand: { slug: "ntc", name: "NTC" },
-    priceGrossCents: 400000,
-    leadDays: { min: 3, max: 5 },
-    shippingClass: "own_transport",
-  }),
-];
+// a catalog_listing() result for 3 products, brand filter "makita" on
+const raw: RawListing = {
+  scopeTotal: 3,
+  total: 2,
+  page: 1,
+  pageCount: 1,
+  priceMin: 50000,
+  priceMax: 400000,
+  sale: { any: true, count: 1 },
+  kit: { hasKit: true, hasSolo: false, kit: 1, solo: 0 },
+  brands: [
+    { slug: "makita", name: "Makita", count: 2 },
+    { slug: "ntc", name: "NTC", count: 1 },
+  ],
+  platforms: [
+    { value: "none", count: 0 },
+    { value: "XGT_40V", count: 1 },
+    { value: "LXT_18V", count: 1 },
+  ],
+  delivery: [
+    { leadMax: 5, count: 0 },
+    { leadMax: 2, count: 2 },
+  ],
+  specs: [
+    { key: "voltage", label: "Napätie", unit: "V", seen: 2, values: [{ value: "40", count: 1 }, { value: "18", count: 1 }] },
+    { key: "same", label: "Rovnaké", unit: null, seen: 3, values: [{ value: "áno", count: 2 }] },
+  ],
+  items: [{ id: "a", ref: null }],
+};
 
 describe("pricing (Omnibus)", () => {
   it("measures the discount from the lowest 30-day price, not compare_at", () => {
@@ -115,39 +128,48 @@ describe("listing", () => {
     expect(f.specs.voltage).toEqual(["18", "40"]);
   });
 
-  it("filters by platform, price and sale", () => {
-    expect(buildListing(products, { platforma: "xgt" }, 1).items.map((p) => p.slug)).toEqual(["b"]);
-    expect(buildListing(products, { cena_do: "1000" }, 1).total).toBe(2);
-    expect(buildListing(products, { akcia: "1" }, 1).items.map((p) => p.slug)).toEqual(["b"]);
+  // Filtering, sorting and counting run in SQL (catalog_listing); these cover the two ends around it.
+  it("turns filters into normalised arguments of catalog_listing", () => {
+    const args = listingArgs(
+      parseFilters({ znacka: "ntc,makita,ntc", platforma: "xgt", vybava: "solo", cena_do: "1000", dodanie: "4", p_voltage: "40,18" }),
+      1,
+    );
+    expect(args.p_brands).toEqual(["makita", "ntc"]);
+    expect(args.p_platforms).toEqual(["XGT_40V"]);
+    expect(args.p_kit).toBe(false);
+    expect(args.p_price_min).toBeNull();
+    expect(args.p_price_max).toBe(100000);
+    // 4 business days to the customer = supplier lead time of 2 (1 day handling + 1 day courier)
+    expect(args.p_lead_max).toBe(2);
+    expect(deliveryDays({ min: 2, max: 2 }, 1).max).toBe(4);
+    expect(args.p_specs).toEqual({ voltage: ["18", "40"] });
+    expect(listingArgs(parseFilters({}), 1).p_brands).toBeNull();
+    // an unknown platform filters to nothing instead of being ignored
+    expect(listingArgs(parseFilters({ platforma: "zle" }), 1).p_platforms).toEqual([]);
   });
 
-  it("filters by delivery time", () => {
-    expect(
-      buildListing(products, { dodanie: "4" }, 1)
-        .items.map((p) => p.slug)
-        .sort(),
-    ).toEqual(["a", "b"]);
-  });
-
-  it("counts facet options against the other active filters", () => {
-    const listing = buildListing(products, { znacka: "makita" }, 1);
+  it("builds facets from the database counts", () => {
+    const listing = assembleListing(raw, parseFilters({ znacka: "makita", strana: "9" }), 1, [product({ slug: "a" })]);
     const brand = listing.facets.find((f) => f.param === "znacka")!;
-    // the brand group ignores its own selection, so NTC still shows its count
-    expect(brand.options.find((o) => o.value === "ntc")?.count).toBe(1);
+    expect(brand.options).toEqual([
+      { value: "makita", label: "Makita", count: 2, checked: true },
+      { value: "ntc", label: "NTC", count: 1, checked: false },
+    ]);
     const platform = listing.facets.find((f) => f.param === "platforma")!;
-    expect(platform.options.find((o) => o.value === "siet")?.count).toBe(0);
-  });
-
-  it("sorts by price", () => {
-    expect(buildListing(products, { zoradit: "cena-desc" }, 1).items.map((p) => p.slug)).toEqual(["c", "b", "a"]);
-  });
-
-  it("keeps price-on-request products out of price filters and last in price sorts", () => {
-    const withAsk = [...products, product({ slug: "d", priceGrossCents: 100, priceOnRequest: true })];
-    expect(buildListing(withAsk, { zoradit: "cena-asc" }, 1).items.map((p) => p.slug)).toEqual(["a", "b", "c", "d"]);
-    expect(buildListing(withAsk, { zoradit: "cena-desc" }, 1).items.map((p) => p.slug)).toEqual(["c", "b", "a", "d"]);
-    expect(buildListing(withAsk, { cena_do: "1000" }, 1).items.map((p) => p.slug)).toEqual(["a", "b"]);
-    expect(buildListing(withAsk, {}, 1).price).toEqual({ min: 500, max: 4000 });
+    expect(platform.options.map((o) => [o.value, o.count])).toEqual([["lxt", 1], ["xgt", 1], ["siet", 0]]);
+    // delivery: every distinct time except the longest, counts are cumulative
+    expect(listing.facets.find((f) => f.param === "dodanie")!.options).toEqual([
+      { value: "4", label: "Do 4 pracovných dní", count: 2, checked: false },
+    ]);
+    expect(listing.facets.find((f) => f.param === "akcia")!.options[0].count).toBe(1);
+    // numeric spec values sort as numbers; a single-value spec seen on every product is not a filter
+    expect(listing.facets.find((f) => f.param === "p_voltage")!.options.map((o) => o.label)).toEqual(["18 V", "40 V"]);
+    expect(listing.facets.some((f) => f.param === "p_same")).toBe(false);
+    expect(listing.facets.some((f) => f.param === "vybava")).toBe(false);
+    expect(listing.price).toEqual({ min: 500, max: 4000 });
+    expect(listing.filters.page).toBe(1); // the database clamps the page
+    expect(listing.activeCount).toBe(1);
+    expect(listing.total).toBe(2);
   });
 
   it("builds and strips filter URLs", () => {

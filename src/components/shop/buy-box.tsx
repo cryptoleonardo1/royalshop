@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { Check, Minus, Plus, ShoppingCart } from "lucide-react";
 import { addToCart, MAX_QTY, type CartLine } from "@/lib/cart-store";
-import { formatEur } from "@/lib/money";
+import { formatEur, netFromGross } from "@/lib/money";
 import { useAddedFlash } from "./cart-buttons";
 import css from "./shop.module.css";
 
-export function BuyBox({ item }: { item: Omit<CartLine, "quantity"> }) {
+export function BuyBox({ item, vatRate }: { item: Omit<CartLine, "quantity">; vatRate: number }) {
   const [qty, setQty] = useState(1);
   const [added, flash] = useAddedFlash();
   const clamp = (n: number) => Math.max(1, Math.min(MAX_QTY, Number.isFinite(n) ? Math.round(n) : 1));
@@ -62,7 +62,10 @@ export function BuyBox({ item }: { item: Omit<CartLine, "quantity"> }) {
         </button>
       </div>
       <p className={css.buyTotal}>
-        Spolu <strong>{formatEur(item.priceGrossCents * qty)}</strong> <span>s DPH · {qty} ks</span>
+        Spolu <strong>{formatEur(netFromGross(item.priceGrossCents * qty, vatRate))}</strong>{" "}
+        <span>
+          bez DPH · {formatEur(item.priceGrossCents * qty)} s DPH · {qty} ks
+        </span>
       </p>
       <p className={css.srOnly} aria-live="polite">
         {added ? `${item.name}, ${qty} ks, pridané do košíka.` : ""}

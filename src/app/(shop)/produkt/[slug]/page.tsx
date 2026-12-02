@@ -290,11 +290,12 @@ async function ProductView({ params }: Pick<PageProps<"/produkt/[slug]">, "param
                 </div>
               ) : (
                 <div className={css.priceBox}>
+                  {/* B2B: the main price is without VAT */}
                   <p className={css.pdpPrice}>
-                    {formatEur(p.priceGrossCents)} <span className={css.vat}>s DPH</span>
+                    {formatEur(netFromGross(p.priceGrossCents, p.vatRate))} <span className={css.vat}>bez DPH</span>
                   </p>
                   <p className={css.pdpNet}>
-                    {formatEur(netFromGross(p.priceGrossCents, p.vatRate))} <span>bez DPH · cena za 1 ks</span>
+                    {formatEur(p.priceGrossCents)} <span>s DPH · cena za 1 ks</span>
                   </p>
                   {ref && (
                     <p className={css.omnibus}>
@@ -328,7 +329,7 @@ async function ProductView({ params }: Pick<PageProps<"/produkt/[slug]">, "param
                   </span>
                 </p>
               ) : (
-                <BuyBox item={cartItem} />
+                <BuyBox item={cartItem} vatRate={p.vatRate} />
               )}
 
               {blades.length > 0 && <AccessoryPicker items={blades} note={bladeNote(p)} />}

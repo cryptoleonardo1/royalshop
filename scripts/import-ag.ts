@@ -5,15 +5,16 @@
 //   set -a; . ./.env.hosted.local; set +a; npx tsx scripts/import-ag.ts       (hosted)
 //
 // Safe to re-run: products are matched by AG's stock code (products.sku), their specs and photos are replaced,
-// prices and stock are updated, and products that left ag.json are archived. Everything at or above the minimum
-// price is imported; the shop lists only what is in stock (is_listed, see src/lib/ag-feed.ts), and the daily
-// sync (src/lib/ag-sync.ts) keeps stock and prices current between imports.
-// Selling price = feed price + VAT until AG confirms what the feed price is; no product_costs rows are written.
+// prices and stock are updated, and products that left ag.json are archived. ag.json holds the allowed brands
+// only (shop-assortment.json); the shop lists only what is in stock (is_listed, see src/lib/ag-feed.ts), and
+// the daily sync (src/lib/ag-sync.ts) keeps stock and prices current between imports.
+// Selling price = feed price + markup + VAT (src/lib/ag-feed.ts); no product_costs rows are written.
 
 import { config } from "dotenv";
 import { existsSync, readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { AG_SUPPLIER, AG_VAT_RATE, agOffer } from "../src/lib/ag-feed";
+import { syncAssortment } from "./sync-assortment";
 
 config({ path: ".env.local" });
 
@@ -36,7 +37,7 @@ const SUPPLIER = {
   lead_time_days_min: 2,
   lead_time_days_max: 4,
   is_eu_import: false,
-  note: "Veľkoobchod pre e-shopy, XML feedy (cenník + karty). Predajná cena = cena z feedu + DPH, kým AG nepotvrdí, čo cena vo feede znamená.",
+  note: "Veľkoobchod pre e-shopy, XML feedy (cenník + karty). Predajná cena = cena z feedu + 25 % + DPH.",
 };
 
 const SAFETY_INFO =
@@ -225,6 +226,7 @@ async function main() {
   for (const batch of chunks(gone))
     must(await db.from("products").update({ status: "archived" }).in("id", batch).select("id"), "archive");
 
+  await syncAssortment(db);
   console.log(`Done: ${products.length} products, ${listed} listed (in stock), ${products.length - listed} hidden, ${gone.length} archived.`);
 }
 

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrderDetail } from "@/lib/admin/orders-data";
+import { supplierProductUrl } from "@/lib/admin/products-data";
 import { formatEur } from "@/lib/money";
 import { allowedNextStatuses, ORDER_STATUS_LABELS, type OrderStatus, type ShippingMethod } from "@/lib/order-state";
 import { canCompleteOrder, withdrawalEligibility, WITHDRAWAL_POST_GRACE_DAYS } from "@/lib/withdrawal";
@@ -187,8 +188,17 @@ async function OrderDetail({ params }: PageProps<"/admin/objednavky/[cislo]">) {
                       <td className={css.wrapCell}>
                         {i.name}
                         <div className={`${css.muted} ${css.small}`}>
-                          {i.sku ?? "bez kódu"}
-                          {i.supplier?.name && ` · ${i.supplier.name}`}
+                          {/* what to order and where: the supplier and the code the supplier knows the product by */}
+                          {i.supplier?.name ? `${i.supplier.name} · ` : ""}
+                          {i.sku ? `kód u dodávateľa ${i.sku}` : "bez kódu"}
+                          {i.supplier?.slug && i.product?.slug && supplierProductUrl(i.supplier.slug, i.product.slug) && (
+                            <>
+                              {" · "}
+                              <a href={supplierProductUrl(i.supplier.slug, i.product.slug)!} target="_blank" rel="noopener">
+                                u dodávateľa
+                              </a>
+                            </>
+                          )}
                           {i.serial_number && ` · v. č. ${i.serial_number}`}
                         </div>
                       </td>
