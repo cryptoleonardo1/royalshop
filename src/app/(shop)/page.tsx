@@ -54,6 +54,8 @@ const MAKER_FACTS = [
 
 const count = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n < 5 ? few : many}`;
 
+const HOME_LAST_CATEGORY = "rucne-naradie-a-dielna";
+
 // Our main partner brand leads the brand grid (highlighted tile); the rest keep the product-count order.
 const PRIMARY_BRAND = "golz";
 const brandsFirst = <T extends { slug: string }>(brands: T[]) => [
@@ -62,7 +64,7 @@ const brandsFirst = <T extends { slug: string }>(brands: T[]) => [
 ];
 
 export default async function HomePage() {
-  const [settings, categories, collections, sale, brands, lead, allCategories] = await Promise.all([
+  const [settings, navCategories, collections, sale, brands, lead, allCategories] = await Promise.all([
     getShopSettings(),
     getNavCategories(),
     getHomeCollections(),
@@ -71,6 +73,12 @@ export default async function HomePage() {
     getLeadDaysRange(),
     getCategories(),
   ]);
+  // Menu order, except that the big hand-tools tile closes the grid: there it gets the wide slot on the right,
+  // and the small accessories tile sits under the lead tile.
+  const categories = [
+    ...navCategories.filter((c) => c.slug !== HOME_LAST_CATEGORY),
+    ...navCategories.filter((c) => c.slug === HOME_LAST_CATEGORY),
+  ];
   // what a category tile holds: its non-empty subcategories, in menu order
   const subcategories = (id: string) =>
     allCategories.filter((c) => c.parentId === id && c.productCount > 0).map((c) => c.name);
@@ -284,16 +292,14 @@ export default async function HomePage() {
                 Overené značky
               </h2>
             </div>
-            <ul className={css.brands}>
-              {brandsFirst(brands).map((b, i) => (
+            <ul className={`${css.brands} ${css.brandsCompact}`}>
+              {brandsFirst(brands).map((b) => (
                 <li key={b.slug} className={b.slug === PRIMARY_BRAND ? `${css.brandTile} ${css.brandHot}` : css.brandTile}>
                   <Link href={`/produkty?znacka=${b.slug}`}>
-                    <span className={css.catIdx}>{String(i + 1).padStart(2, "0")}</span>
                     <span className={css.brandName}>{b.name}</span>
-                    <span className={css.brandCats}>{b.categories.join(" · ")}</span>
                     <span className={css.catCount}>
                       {count(b.productCount, "produkt", "produkty", "produktov")}{" "}
-                      <ArrowRight size={18} aria-hidden="true" />
+                      <ArrowRight size={14} aria-hidden="true" />
                     </span>
                   </Link>
                 </li>

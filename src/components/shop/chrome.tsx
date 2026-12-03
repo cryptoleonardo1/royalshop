@@ -118,7 +118,7 @@ export async function ShopShell({ children }: { children: ReactNode }) {
               <h2 id="ask-title" className={css.askTitle}>
                 Nenašli ste stroj, ktorý hľadáte?
               </h2>
-              <p className={css.askText}>Zavolajte nám a dohodneme sa. Stroj vám radi zoháňame aj mimo ponuky e-shopu.</p>
+              <p className={css.askText}>Zavolajte nám a dohodneme sa. Stroj vám radi zoženieme aj mimo ponuky e-shopu.</p>
             </div>
             <div className={css.askActions}>
               {settings.phone && (

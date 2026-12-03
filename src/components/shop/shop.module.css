@@ -754,6 +754,61 @@
 .brandHot .brandCats {
   color: var(--mute-dark);
 }
+/* Home page with many brands: small tiles with the name and the product count only, up to six in a row. */
+.brands.brandsCompact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.brandsCompact .brandTile a {
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-width: 2px;
+}
+.brandsCompact .brandName {
+  margin-top: 0;
+  font-size: 1.25rem;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
+}
+.brandsCompact .catCount {
+  padding-top: 0;
+  border-top: 0;
+  font-size: 0.6875rem;
+  color: var(--mute);
+}
+.brandsCompact .brandHot .catCount {
+  color: var(--mute-dark);
+}
+@media (min-width: 520px) {
+  .brands.brandsCompact {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 800px) {
+  .brands.brandsCompact {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .brands.brandsCompact {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (hover: hover) {
+  .brandsCompact .brandTile a:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--hivis);
+  }
+  .brandsCompact .brandTile a:hover .catCount,
+  .brandsCompact .brandHot a:hover .catCount {
+    color: inherit;
+  }
+  .brandsCompact .brandHot a:hover {
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+}
 
 /* ---------- categories ---------- */
 
