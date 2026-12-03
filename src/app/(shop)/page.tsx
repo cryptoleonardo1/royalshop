@@ -16,6 +16,7 @@ import { cheapestRateCents } from "@/lib/shipping";
 import { RECOMMENDED_ID } from "@/lib/home-picks";
 import { MIN_ORDER_NET_CENTS } from "@/lib/shop-mode";
 import { delay, ProductGrid } from "@/components/shop/product-card";
+import { ElasticTag } from "@/components/shop/elastic-tag";
 import css from "@/components/shop/shop.module.css";
 
 const SERVICES = [
@@ -181,9 +182,9 @@ export default async function HomePage() {
             </ul>
           </div>
 
-          <div className={`${css.heroStage} ${css.rise}`} style={delay(4)}>
+          <ElasticTag className={`${css.heroStage} ${css.rise}`} style={delay(4)}>
             <aside className={`${css.ticket} ${css.dark}`} aria-label="Podmienky nákupu na firmu">
-              <span className={css.ticketHole} aria-hidden="true" />
+              <span className={css.ticketHole} data-tag-hole="" aria-hidden="true" />
               <p className={css.ticketHead}>
                 <span>Podmienky nákupu</span>
                 <span className={css.ticketNo}>Len na IČO</span>
@@ -207,7 +208,7 @@ export default async function HomePage() {
                 <small>Faktúra s DPH</small>
               </span>
             </aside>
-          </div>
+          </ElasticTag>
         </div>
 
         <div className={css.cautionTape} aria-hidden="true">
