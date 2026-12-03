@@ -95,6 +95,8 @@ export interface ProductDetail extends ProductSummary {
   batteries: ProductSummary[];
   // add-ons offered next to the buy box (e.g. diamond blades that fit this machine)
   accessories: ProductSummary[];
+  // sets that contain this product (related_products type 'alternative'), cheapest first
+  sets: ProductSummary[];
 }
 
 export interface ShopSettings {
@@ -552,9 +554,10 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
   const batteryIds = relatedOf("battery");
   const accessoryIds = relatedOf("accessory");
   const byName = (a: ProductSummary, b: ProductSummary) => a.name.localeCompare(b.name, "sk");
-  const [batteries, accessories] = await Promise.all([
+  const [batteries, accessories, sets] = await Promise.all([
     cardsById([...batteryIds]).then((list) => list.sort(byName)),
     cardsById([...accessoryIds]).then((list) => list.sort(byName)),
+    cardsById([...relatedOf("alternative")]).then((list) => list.sort((a, b) => a.priceGrossCents - b.priceGrossCents)),
   ]);
 
   return {
@@ -579,6 +582,7 @@ export async function getProduct(slug: string): Promise<ProductDetail | null> {
     },
     batteries,
     accessories,
+    sets,
   };
 }
 

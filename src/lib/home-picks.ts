@@ -27,13 +27,15 @@ export const HOME_COLLECTIONS: HomeCollection[] = [
     id: RECOMMENDED_ID,
     label: "Odporúčame",
     title: "Odporúčané stroje",
-    lede: "Ohrievače, odvlhčovače a elektrocentrály, aby práca na stavbe ani v dielni nestála, keď vonku mrzne.",
+    lede: "Ohrievače, odvlhčovače a elektrocentrály, aby práca na stavbe ani v dielni nestála, keď vonku mrzne. A krížový laser v sete so statívom, ktorý vyjde lacnejšie ako po kusoch.",
     href: "/kategoria/ohrievace-a-odvlhcovace",
     hrefLabel: "Ohrievače a odvlhčovače",
     slugs: [
       "ohrievac-naftovy-s-priamym-spalovanim-master-b-70-ced-20kw-19l-ceg-b70ced",
       "ohrievac-plynovy-master-blp-33-m-18-33kw-ceg-blp33m",
       "ohrievac-elektricky-master-b-3-3-epb-230v-14-5a-ceg-b3-3it",
+      // Nivel System set (laser + tripod), built by scripts/nivel-catalog.py from nivel-sets.json
+      "nivel-system-cl3g-set-sjjm1ex",
       "odvlhcovac-master-dh-721-p-20l-24h-4-7l-ceg-dh721p",
       "elektrocentrala-jednofazova-ntc-tr-3-3-40kg-ceg-tr-3-3",
       "ohrievac-naftovy-s-nepriamym-spalovanim-master-bv-77-e-20kw-36l-ceg-bv77e",

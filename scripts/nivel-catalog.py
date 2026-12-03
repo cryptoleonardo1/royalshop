@@ -631,6 +631,111 @@ def enrich(products: list[dict], cached: bool) -> None:
         print(f"  {a['sku']:14} offered with {len(a['accessory_for'])} instruments")
 
 
+# ───────────────────────────── sets ─────────────────────────────
+
+SETS_FILE = ROOT / "supabase" / "seed-data" / "nivel-sets.json"
+PARTS = CACHE / "parts"
+
+
+def part_image(part: dict, by_sku: dict[str, dict]) -> Path | None:
+    """Photo of a set part: our own product's first photo, the manufacturer's photo, or a cut from the price list."""
+    source = part["image"]
+    if "sku" in source:
+        own = by_sku.get(source["sku"].upper())
+        return IMAGES / own["images"][0].split("/", 1)[1] if own else None
+    file = PARTS / source["file"]
+    if not file.exists() and "url" in source:
+        PARTS.mkdir(parents=True, exist_ok=True)
+        try:
+            file.write_bytes(download(source["url"], timeout=40))
+        except Exception as e:  # noqa: BLE001 - the set photo then shows the laser without this part
+            print(f"  part photo {source['url']}: {e}")
+    return file if file.exists() else None
+
+
+def on_white(file: Path) -> Image.Image:
+    img = Image.open(file).convert("RGBA")
+    white = Image.new("RGB", img.size, "white")
+    white.paste(img, mask=img.split()[-1])
+    return white
+
+
+def set_photo(target: Path, laser: Path, parts: list[Path]) -> None:
+    """One square picture: the laser on the left, the set's parts in a column on the right."""
+    canvas = Image.new("RGB", (IMAGE_PX, IMAGE_PX), "white")
+    main = on_white(laser)
+    main.thumbnail((620, 900), Image.LANCZOS)
+    canvas.paste(main, (20 + (620 - main.width) // 2, (IMAGE_PX - main.height) // 2))
+    if parts:
+        gap = 24
+        box = (IMAGE_PX - 2 * 40 - gap * (len(parts) - 1)) // len(parts)
+        for i, file in enumerate(parts):
+            img = on_white(file)
+            # small cuts from the price list are not blown up beyond one and a half times their size
+            scale = min(300 / img.width, box / img.height, 1.5 if max(img.size) < 400 else 1)
+            img = img.resize((max(1, int(img.width * scale)), max(1, int(img.height * scale))), Image.LANCZOS)
+            canvas.paste(img, (670 + (300 - img.width) // 2, 40 + i * (box + gap) + (box - img.height) // 2))
+    canvas.save(target, "WEBP", quality=84, method=6)
+
+
+def build_sets(products: list[dict]) -> tuple[list[dict], dict | None]:
+    """Set products from nivel-sets.json (3gon's printed price list): laser + parts at the printed set price."""
+    if not SETS_FILE.exists():
+        return [], None
+    data = json.loads(SETS_FILE.read_text(encoding="utf-8"))
+    by_sku = {p["sku"].upper(): p for p in products}
+    category = data["category"]
+    sets, skipped = [], []
+    for sku, prices in data["lasers"].items():
+        laser = by_sku.get(sku.upper())
+        if not laser:
+            skipped.append(f"{sku}: laser not in the selection")
+            continue
+        for key, net in prices.items():
+            kind = data["types"][key]
+            expected = laser["price_net_eur"] + kind["surcharge"]
+            if abs(net - expected) > 1.01:
+                skipped.append(f"{sku} {kind['code']}: printed {net}, laser {laser['price_net_eur']} + {kind['surcharge']} = {expected:.2f}")
+                continue
+            parts = [data["parts"][p] for p in kind["parts"]]
+            saving = round(laser["price_net_eur"] + sum(p["list_net_eur"] for p in parts) - net)
+            slug = fold(f"nivel-system-{sku}-{kind['code']}")
+            contents = [f"{laser['name']} v základnom balení", *(p["text"] for p in parts)]
+            cheaper = f"Set vyjde o {saving} € bez DPH lacnejšie ako tie isté položky kúpené jednotlivo (podľa cenníka Nivel System 2026)."
+            photo = IMAGES / f"{slug}-1.webp"
+            if not photo.exists():
+                files = [f for f in (part_image(p, by_sku) for p in parts) if f]
+                set_photo(photo, IMAGES / laser["images"][0].split("/", 1)[1], files)
+            tripod = any(p.get("tripod") for p in parts)
+            sets.append({
+                "slug": slug,
+                "source_url": laser["source_url"],
+                "sku": f"{laser['sku']} {kind['code']}",
+                "name": f"{laser['name']}, {kind['label']}",
+                "category_slug": category["slug"],
+                "price_gross_eur": round(net * 1.23, 2),
+                "price_net_eur": float(net),
+                "availability": "Na objednávku",
+                # 3gon puts the set together to order: no stock promise, and no sale while the laser is unavailable
+                "in_stock": False if laser["in_stock"] is False else None,
+                "weight_kg": round(laser["weight_kg"] + sum(p["weight_kg"] for p in parts), 1),
+                "weight_estimated": True,
+                "short_description": f"Set: {laser['sku']} + {' + '.join(p['label'] for p in parts)}. O {saving} € bez DPH výhodnejšie ako pri kúpe jednotlivo.",
+                "description": "**Obsah setu**\n\n" + "\n".join(f"- {c}" for c in contents) + f"\n\n{cheaper}" + (f"\n\n{laser['description']}" if laser["description"] else ""),
+                "specs": [{**spec_row("Obsah setu", " + ".join([laser["sku"], *(p["label"] for p in parts)])), "key": "obsah_setu"}, *laser["specs"]],
+                "safety_info": laser["safety_info"] + (" Statív postavte na pevný podklad, nohy zaistite a prístroj pripevnite skôr, ako ho pustíte z ruky." if tripod else ""),
+                "images": [f"nivel/{slug}-1.webp", *laser["images"]],
+                "maker_url": laser.get("maker_url"),
+                "documents": laser.get("documents", []),
+                "set_of": laser["slug"],
+            })
+    print(f"sets: {len(sets)} built from {SETS_FILE.name}")
+    for line in skipped:
+        print(f"  set left out: {line}")
+    return sets, {"slug": category["slug"], "name": category["name"], "parent_slug": SECTION["slug"], "sort_order": category["sort_order"]}
+
+
+
 def main() -> None:
     cached = "--cached" in sys.argv
     PAGES.mkdir(parents=True, exist_ok=True)
@@ -655,9 +760,13 @@ def main() -> None:
             del p["sources"]
     products = [p for p in picked if p["images"]]
     enrich(products, cached)
+    sets, set_category = build_sets(products)
+    products += sets
 
     subcategories = {s: (n, o) for _, s, n, o in CATEGORIES}
     categories = [SECTION] + [{"slug": s, "name": n, "parent_slug": SECTION["slug"], "sort_order": o} for s, (n, o) in subcategories.items()]
+    if set_category and sets:
+        categories.append(set_category)
     OUT.write_text(
         json.dumps(
             {

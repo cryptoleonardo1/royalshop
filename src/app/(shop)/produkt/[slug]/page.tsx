@@ -485,6 +485,23 @@ async function ProductView({ params }: Pick<PageProps<"/produkt/[slug]">, "param
         </div>
       </section>
 
+      {p.sets.length > 0 && (
+        <section className={css.section} aria-labelledby="sets-title" id="sety">
+          <div className={css.wrap}>
+            <div className={css.sectionHead}>
+              <span className={css.tape}>Výhodnejšie</span>
+              <h2 id="sets-title" className={css.h2}>
+                Tento prístroj v sete
+              </h2>
+            </div>
+            <p className={css.sectionLede}>
+              So statívom, prijímačom alebo latou v jednom balení. Set vyjde lacnejšie, ako keď tie isté položky kúpite jednotlivo.
+            </p>
+            <ProductGrid products={p.sets} handlingDays={settings.handlingDays} />
+          </div>
+        </section>
+      )}
+
       {p.batteries.length > 0 && (
         <section className={css.section} aria-labelledby="batteries-title">
           <div className={css.wrap}>

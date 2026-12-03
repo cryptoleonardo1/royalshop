@@ -60,6 +60,8 @@ interface NivelProduct {
   images: string[];
   documents?: { type: string; title: string; path: string }[];
   accessory_for?: string[];
+  // sets (laser + tripod / receiver / staff, supabase/seed-data/nivel-sets.json): slug of the laser inside
+  set_of?: string;
 }
 
 interface NivelJson {
@@ -110,15 +112,26 @@ async function syncCategories(categories: NivelJson["categories"]): Promise<Reco
 }
 
 async function uploadPhotos(paths: string[]) {
-  const existing = new Set(must(await db.storage.from(BUCKET).list(FOLDER, { limit: 1000 }), "list photos").map((o) => `${FOLDER}/${o.name}`));
-  const todo = paths.filter((p) => !existing.has(p));
+  const existing = new Set<string>();
+  for (let offset = 0; ; offset += 1000) {
+    const page = must(await db.storage.from(BUCKET).list(FOLDER, { limit: 1000, offset }), "list photos");
+    page.forEach((o) => existing.add(`${FOLDER}/${o.name}`));
+    if (page.length < 1000) break;
+  }
+  // a set shows its laser's photos too, so a path may come more than once
+  const todo = [...new Set(paths)].filter((p) => !existing.has(p));
   for (const path of todo) {
     const file = `${PHOTO_DIR}/${path.slice(FOLDER.length + 1)}`;
     if (!existsSync(file)) throw new Error(`Photo missing on disk: ${file} (run scripts/nivel-catalog.py)`);
-    must(
-      await db.storage.from(BUCKET).upload(path, readFileSync(file), { contentType: "image/webp", cacheControl: "31536000" }),
-      `upload ${path}`,
-    );
+    const body = readFileSync(file);
+    // The hosted Storage API now and then answers "Too many connections": wait and try again (upsert, because a
+    // failed attempt may have stored the file anyway).
+    for (let attempt = 1; ; attempt++) {
+      const res = await db.storage.from(BUCKET).upload(path, body, { contentType: "image/webp", cacheControl: "31536000", upsert: true });
+      if (!res.error) break;
+      if (attempt === 6) must(res, `upload ${path}`);
+      await new Promise((r) => setTimeout(r, attempt * 3000));
+    }
   }
   console.log(`Photos: ${todo.length} uploaded, ${paths.length - todo.length} already in the bucket`);
 }
@@ -194,6 +207,21 @@ async function main() {
     );
     if (pairs.length) must(await db.from("related_products").insert(pairs).select("product_id"), "accessories");
     console.log(`Accessories: ${accessories.length} tripods/staffs, ${pairs.length} instrument pairs, ${documents.length} documents`);
+  }
+
+  // Sets on the page of the laser they contain ("Tento prístroj v sete"): related_products type 'alternative'.
+  const sets = products.filter((p) => p.set_of);
+  must(
+    await db.from("related_products").delete().eq("type", "alternative").in("product_id", productIds).select("product_id"),
+    "clear sets",
+  );
+  if (sets.length) {
+    const pairs = sets.map((s) => {
+      if (!ids[s.set_of!]) throw new Error(`${s.slug}: set_of points to ${s.set_of}, which is not in nivel.json`);
+      return { product_id: ids[s.set_of!], related_id: ids[s.slug], type: "alternative" };
+    });
+    must(await db.from("related_products").insert(pairs).select("product_id"), "sets");
+    console.log(`Sets: ${sets.length} linked to their lasers`);
   }
 
   if (existsSync(COSTS)) {
