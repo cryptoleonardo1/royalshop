@@ -150,7 +150,7 @@ def short_description(text: str) -> str:
 JOINERS = {"A", "NA", "DO", "PRE", "S", "SO", "Z", "ZO", "K", "KU", "PO", "ZA", "V", "VO", "O", "U", "OD", "BEZ", "PRI", "POD", "NAD"}
 # Words of the leading run that are names, not Slovak words.
 KEEP = {"REMS", "NTC", "CEDIMA", "MASTER", "RUBI", "KNIPEX", "GEDORE", "STANLEY", "LYRA", "GESIPA", "GEBOL", "BGS",
-        "TRIUSO", "ATIKA", "BATTIPAV", "EIBENSTOCK", "MEDVEĎ", "MEDVED", "FATMAX", "VDE", "TORX", "SDS", "LED", "PVC",
+        "TRIUSO", "ATIKA", "BATTIPAV", "EIBENSTOCK", "HEDI", "MEDVEĎ", "MEDVED", "FATMAX", "VDE", "TORX", "SDS", "LED", "PVC",
         "DIA", "OOPP", "AKU", "HSS", "INOX", "COBRA", "ULTRA", "ORANGE", "ELITE", "EXTRA", "PRIME"}
 DIACRITIC = re.compile(r"[ÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ]")
 ENDINGS = ("OV", "OM", "CH", "MI", "OK", "IK", "AK", "AC", "EC", "NY", "KY", "CI")
@@ -250,6 +250,7 @@ CATEGORIES: dict[str, tuple[str, str | None]] = {
     "dielenske-vybavenie": ("Dielenské vybavenie", GROUP),
     "dielenske-vybavenie-boxy-skrinky": ("Boxy, Skrinky", "dielenske-vybavenie"),
     "dielenske-vybavenie-autodielna": ("Autodielňa", "dielenske-vybavenie"),
+    "dielenske-vybavenie-svietidla-kable-predlzovacie": ("Svietidlá, Káble predlžovacie", "dielenske-vybavenie"),
     "ochranne-pomocky": ("Ochranné pracovné pomôcky", GROUP),
     "ochranne-pomocky-rukavice": ("Pracovné rukavice", "ochranne-pomocky"),
 }
@@ -300,6 +301,10 @@ PLACES: dict[tuple[str, str], str] = {
     ("gesipa", "naradie-nitovacie-akumulatorove"): "rucne-naradie-nitovanie",
     ("gesipa", "naradie-nitovacie-pneumaticko-hydraulicke"): "rucne-naradie-nitovanie",
     ("gesipa", "naradie-nitovacie-rucne"): "rucne-naradie-nitovanie",
+    ("hedi", "bubny-kablove"): "dielenske-vybavenie-svietidla-kable-predlzovacie",
+    ("hedi", "kable-a-predlzovacky"): "dielenske-vybavenie-svietidla-kable-predlzovacie",
+    ("hedi", "osvetlenie-pracovne"): "dielenske-vybavenie-svietidla-kable-predlzovacie",
+    ("hedi", "prislusenstvo"): "dielenske-vybavenie-svietidla-kable-predlzovacie",
     ("knipex", "klieste-cvikacie"): "klieste-cvikacie",
     ("knipex", "klieste-cvikacie-a-armovacie"): "klieste-cvikacie",
     ("knipex", "klieste-kombinovane-a-multifunkcne"): "klieste-kombinovane",
