@@ -455,7 +455,9 @@ def photos(file_code: str, urls: list[str]) -> list[str]:
     for source in urls:
         name = f"{file_code}-{len(out) + 1}.webp"
         if save_image(source, IMAGES / name):
-            out.append(f"ceg/{name}")
+            # a copy retouched by scripts/ceg-white-background.py (black background -> white) replaces the original
+            retouched = name.replace(".webp", "-w.webp")
+            out.append(f"ceg/{retouched if (IMAGES / retouched).exists() else name}")
     return out
 
 

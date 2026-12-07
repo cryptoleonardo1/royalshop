@@ -102,9 +102,9 @@
     },
     {
       "slug": "elektrocentraly-a-cerpadla",
-      "name": "Elektrocentrály, čerpadlá a motory",
+      "name": "Elektrocentrály",
       "parent_slug": null,
-      "description": "Jednofázové a trojfázové elektrocentrály, kalové a motorové čerpadlá, motory Honda.",
+      "description": "Jednofázové a trojfázové elektrocentrály pre stavby, servisy a záložné napájanie.",
       "sort_order": 2
     },
     {
