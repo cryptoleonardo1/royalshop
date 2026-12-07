@@ -1,5 +1,17 @@
 # Handoff Archive (do not read on /start)
 
+## What Was Done (Session 23) -- MVP plan steps 1-5 (2026-12-02)
+
+- Step 1 (catalog in SQL): migration `20261202000001_catalog_listing.sql` = table `shop_assortment` (supplier, brand pairs), view `shop_products` (active + allowed pair), `catalog_listing()` (filters, facet counts, sort, paging; returns page ids) and `catalog_overview()` (category/brand counts, lead range). `src/lib/catalog.ts` no longer has `getAllProducts`/`searchProducts`/`getCategoryProducts`; pages call `getListing(scope, searchParams, handlingDays)`. Old JS listing vs SQL compared on 660 category x filter combinations on local data: identical incl. order (collation `sk-x-icu`). The migration seeds `shop_assortment` with today's visible pairs, so it is safe to apply on hosted BEFORE the code deploy.
+- Step 2 (allow-list): `supabase/seed-data/shop-assortment.json` + `scripts/sync-assortment.ts` (imports call it); `src/lib/shop-brands.ts` deleted. AG: `min_price_gross_eur` 0, `skip_brands` gone, `ag-catalog.py` takes only the 11 allowed brands and skips EANs present in `ceg.json`. New AG selection: 7 608 products, 6 140 in stock; photos downloaded (`originals/ag/img` 263 MB with the old ones, so Supabase Free 1 GB is enough). festa-aquatic / festa-westberg left out until the founder decides.
+- Step 3 (CEG): `scripts/ceg-catalog.py` -> git-ignored `ceg.json` (4 072 products, 18 brands, 66 categories; 7 without photo and 2 Atika scaffolding left out) -> `scripts/import-ceg.ts`; price rule `src/lib/ceg-feed.ts` + `ceg-config.json`. My own choices, not the founder's: category mapping `PLACES` (brand + subgroup -> category, new categories e.g. `ochranne-pomocky`, `klieste-*`, `rezacky-dlazby`, `ohrievace-a-odvlhcovace`), names lower-cased from CEG's capitals by a spelling heuristic, weights guessed from the list price for ~95 % (feed has none; `weight_guess` in `ceg-config.json`; above 2 000 EUR net the weight is empty = heaviest delivery band), lead time 2-5 days. "STANLEY - Kompresory / Vysávače / ST-*" are separate manufacturers in the feed and are NOT imported.
+- Step 4 (admin): `/admin/produkty` (search, supplier filter, supplier code = `products.sku`, why hidden) + supplier and supplier code on order items.
+- Step 5 (B2B checkout): `src/lib/shop-mode.ts` (`B2B_ONLY`, `MIN_ORDER_NET_CENTS` = 50 EUR without VAT, goods only). The person/company choice is hidden, `placeOrder` rejects persons and orders under the minimum (the schema still accepts persons: the consumer flow stays for later); cart blocks the checkout under the minimum. Prices without VAT are the main price on cards, product page, buy box, accessory picker and cart (database still gross). Stripe Checkout `capture_method: manual`: `markOrderPaid(..., held)` records the payment as `authorized` and the order as `paid` / `payment_status = 'authorized'`, `checkoutPaymentState()` reads the payment intent (webhook + return path), admin "Potvrdená" captures (existing `captureHeldPayments`), cancel releases the hold (existing code); order page says "Suma zablokovaná na karte". Browser-tested locally in demo mode up to the held payment (order OBJ26-00013). NOT tested: capture/cancel from the admin, real Stripe test mode.
+- Local state: 10 277 listed products (CEG 4 072, AG 6 139, Nivel 66). `catalog_listing()` for the whole shop takes ~150-250 ms locally after three fixes (hashed `has_image`, specs from filterable keys, top-N sort); results are cached per filter combination. `npm run build` NOT run (hosted lacks the migration). Home page shows no "Odporúčané" products: nothing in the new assortment is `is_featured`.
+- AG feed files downloaded 2026-12-02 still say exported 26-11-27: ask AG whether the export stopped.
+- Gotchas: Bash heredocs in this harness break on apostrophes and halve backslashes (write helper scripts with the Write tool); `next dev` exits once with a security-upgrade notice (16.4.2 advisory), start it again.
+
+
 ## What Was Done (Session 22) -- AG live with 25 % markup, Makita at MOC, build fix, CEG feed, MVP B2B plan (2026-11-26 to 2026-12-02)
 
 - AG imported on hosted. Feed price + VAT matched the cheapest shops (15-35 % under MOC), so it is taken as our purchase price: founder set feed x 1.25 x 1.23 (`markup_pct` in `ag-config.json`, also in the 50 EUR threshold and the daily sync).
@@ -21,6 +33,7 @@
 
 | Session | Date | Title |
 |---------|------|-------|
+| 15 | 2026-11-10 | Invoices + credit notes (PDF), reservation expiry prepared (manual cancel) |
 | 14 | 2026-11-10 | Peter tasklist, OZV research, supplier strategy, printed shop documents |
 | 13 | 2026-11-07 | Gölz only, new photos, diamond blades + picker, launch questions |
 | 12 | 2026-11-07 | No discounts, ferrotech comparison, return risks, consumer reservations |
