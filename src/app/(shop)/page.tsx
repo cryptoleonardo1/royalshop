@@ -96,7 +96,7 @@ export default async function HomePage() {
   const terms = [
     `${productsText} od ${count(brands.length, "značky", "značiek", "značiek")}`,
     "Ceny bez DPH, faktúra s IČ DPH",
-    "Kartu zaťažíme až po potvrdení dostupnosti",
+    "Platba prevodom s QR kódom, bez poplatkov",
     `Minimálna objednávka ${formatEur(MIN_ORDER_NET_CENTS)} bez DPH`,
     `Doručenie zvyčajne ${fastest}–${slowest} pracovných dní`,
   ];
@@ -112,8 +112,8 @@ export default async function HomePage() {
       text: "Pri každom produkte vidíte cenu bez DPH aj s DPH. Faktúru s IČ DPH pošleme e-mailom po potvrdení objednávky.",
     },
     {
-      title: "Platíte až po potvrdení",
-      text: "Sumu na karte najprv len zablokujeme. Stiahneme ju, až keď dodávateľ potvrdí, že tovar je dostupný.",
+      title: "Rýchla platba prevodom",
+      text: "Po objednaní naskenujete QR kód v bankovej aplikácii. Okamžitá platba príde do sekúnd a hneď objednávame u dodávateľa.",
     },
     {
       title: "Vždy poradíme",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PAYMENT_METHODS } from "./bank-transfer";
 
 // Checkout form validation (shared by the server action and tests). Messages are customer-facing.
 
@@ -41,6 +42,8 @@ export const checkoutSchema = z
     shipCity: text(80).optional(),
     shipZip: z.string().optional(),
     shippingMethod: z.enum(["courier", "pickup_senec"], { error: "Vyberte spôsob dopravy" }),
+    // absent (older forms, reservations) = card
+    paymentMethod: z.enum(PAYMENT_METHODS, { error: "Vyberte spôsob platby" }).default("card"),
     note: text(1000).optional(),
     terms: z.literal("on", { error: "Bez súhlasu s obchodnými podmienkami objednávku neodošleme" }),
     lines: z.string({ error: "Košík je prázdny" }).transform((raw, ctx) => {

@@ -49,12 +49,15 @@ function StepForm({
   to,
   blocked,
   person,
+  transfer,
 }: {
   orderId: string;
   from: OrderStatus;
   to: OrderStatus;
   blocked?: string;
   person: boolean;
+  // the customer chose payment by bank transfer in the checkout
+  transfer?: boolean;
 }) {
   const [state, action, pending] = useActionState(advanceOrder, undefined);
   return (
@@ -69,7 +72,7 @@ function StepForm({
         <>
           <label className={css.field}>
             Spôsob platby
-            <select className={css.input} name="provider" required defaultValue="">
+            <select className={css.input} name="provider" required defaultValue={transfer ? "bank_transfer" : ""}>
               <option value="" disabled>
                 Vyberte…
               </option>
@@ -146,12 +149,14 @@ export function NextSteps({
   next,
   completeBlocked,
   person,
+  transfer,
 }: {
   orderId: string;
   status: OrderStatus;
   next: OrderStatus[];
   completeBlocked?: string;
   person: boolean;
+  transfer?: boolean;
 }) {
   const steps = next.filter((s) => s !== "cancelled");
   if (steps.length === 0) return <p className={`${css.muted} ${css.small}`} style={{ margin: 0 }}>Žiadny ďalší krok.</p>;
@@ -164,6 +169,7 @@ export function NextSteps({
           from={status}
           to={to}
           person={person}
+          transfer={transfer}
           blocked={to === "completed" ? completeBlocked : undefined}
         />
       ))}

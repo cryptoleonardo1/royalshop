@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getShopSettings } from "@/lib/catalog";
-import { formatEur } from "@/lib/money";
+import { formatEur, netFromGross } from "@/lib/money";
 import { DELIVERY_MAX_WORKDAYS, RETURN_COST_ESTIMATES, UNAVAILABLE_REFUND_WORKDAYS } from "@/lib/legal";
+import { TRANSFER_DUE_WORKDAYS } from "@/lib/bank-transfer";
 import { LegalNote, LegalPage, LegalSection } from "@/components/shop/legal-page";
 
 export const metadata: Metadata = {
@@ -50,18 +51,21 @@ export default async function ShippingPaymentPage() {
           <thead>
             <tr>
               <th scope="col">Hmotnosť objednávky</th>
-              <th scope="col">Cena dopravy s DPH</th>
+              <th scope="col">Cena bez DPH</th>
+              <th scope="col">Cena s DPH</th>
             </tr>
           </thead>
           <tbody>
             {s.shippingRates.map((r) => (
               <tr key={r.name}>
                 <td>{r.name}</td>
+                <td>{formatEur(netFromGross(r.priceCents, 23))}</td>
                 <td>{formatEur(r.priceCents)}</td>
               </tr>
             ))}
             <tr>
               <td>Osobný odber v Boldogu (akákoľvek hmotnosť)</td>
+              <td>zdarma</td>
               <td>zdarma</td>
             </tr>
           </tbody>
@@ -84,7 +88,7 @@ export default async function ShippingPaymentPage() {
         <LegalNote>
           <p>
             Doručenie <strong>zvyčajne do 3–5 pracovných dní</strong>, najneskôr{" "}
-            <strong>do {DELIVERY_MAX_WORKDAYS} pracovných dní od zaplatenia</strong> objednávky.
+            <strong>do {DELIVERY_MAX_WORKDAYS} pracovných dní od potvrdenia objednávky</strong>.
           </p>
         </LegalNote>
         <ul>
@@ -139,7 +143,7 @@ export default async function ShippingPaymentPage() {
 
       <LegalSection id="tazke-stroje" title="5. Preprava ťažkých strojov">
         <p>
-          Zásielky nad 40 kg doručujeme na palete nákladným vozidlom. Dopravca vám vopred zavolá a dohodne termín
+          Zásielky nad 50 kg doručujeme na palete vlastným vozidlom alebo paletovým prepravcom. Dopravca vám vopred zavolá a dohodne termín
           doručenia.
         </p>
         <ul>
@@ -199,6 +203,14 @@ export default async function ShippingPaymentPage() {
           Hneď po zaplatení vám príde automatický e-mail „Prijali sme vašu objednávku a platbu“. Ešte nejde o prijatie
           objednávky. Kúpna zmluva vzniká až naším e-mailom „Potvrdenie objednávky“, ktorý pošleme po potvrdení
           dostupnosti u dodávateľa, zvyčajne do 1 pracovného dňa. Dovtedy môžete objednávku bezplatne zrušiť.
+        </p>
+        <h3>Platba bankovým prevodom (firmy)</h3>
+        <p>
+          Firmy a živnostníci môžu zaplatiť aj <strong>prevodom na náš účet</strong>. Po odoslaní objednávky uvidíte
+          číslo účtu, variabilný symbol a QR kód PAY by square pre bankovú aplikáciu. Okamžitá platba sa pripíše do
+          niekoľkých sekúnd, bežný prevod do 1 až 2 pracovných dní. Po pripísaní platby overíme dostupnosť u
+          dodávateľa a objednávku potvrdíme. Neuhradenú objednávku po {TRANSFER_DUE_WORKDAYS} pracovných dňoch
+          zrušíme.
         </p>
         <h3>Kedy a ako vraciame peniaze</h3>
         <ul>

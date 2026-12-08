@@ -17,12 +17,17 @@ export interface ShippingSettings {
   freeShippingThresholdCents: number | null; // null = no free shipping
 }
 
-// Placeholder bands until the carrier quotes arrive (company_settings.shipping_rates overrides them).
+// B2B bands of 2026-12-07 (company_settings.shipping_rates overrides them; keep the migration in step).
+// Set without VAT (6,90 / 13,90 / 34 / 59 / 119 / 169 €) and stored gross like every shop price. Parcels up
+// to 50 kg go by courier, heavier orders by our own van or a pallet carrier. Still estimates from list
+// prices: confirm with the carrier's quote.
 export const DEFAULT_SHIPPING_RATES: ShippingRate[] = [
-  { name: "balík do 40 kg", maxKg: 40, priceCents: 990 },
-  { name: "paleta do 100 kg", maxKg: 100, priceCents: 4900 },
-  { name: "paleta do 300 kg", maxKg: 300, priceCents: 8900 },
-  { name: "paleta nad 300 kg", maxKg: null, priceCents: 14900 },
+  { name: "balík do 5 kg", maxKg: 5, priceCents: 849 },
+  { name: "balík do 30 kg", maxKg: 30, priceCents: 1710 },
+  { name: "balík do 50 kg", maxKg: 50, priceCents: 4182 },
+  { name: "paleta do 100 kg", maxKg: 100, priceCents: 7257 },
+  { name: "paleta do 300 kg", maxKg: 300, priceCents: 14637 },
+  { name: "paleta nad 300 kg", maxKg: null, priceCents: 20787 },
 ];
 
 // Delivery to an address, or pickup in the shop. Only pickup-only items rule out delivery.
@@ -48,7 +53,7 @@ export function rateFor(weightKg: number | null, rates: ShippingRate[]): Shippin
   return sorted.find((r) => r.maxKg == null || weightKg <= r.maxKg) ?? sorted[sorted.length - 1];
 }
 
-// Cheapest delivery band, for "doprava od 9,90 €" copy.
+// Cheapest delivery band, for "doprava od …" copy.
 export const cheapestRateCents = (rates: ShippingRate[]) => Math.min(...rates.map((r) => r.priceCents));
 
 export function shippingPrice(

@@ -110,6 +110,8 @@ export interface ShopSettings {
   registerInfo: string | null;
   email: string | null;
   phone: string | null;
+  iban: string | null; // our account for payments by bank transfer (src/lib/bank-transfer.ts)
+  swift: string | null;
   shippingRates: ShippingRate[]; // delivery price by order weight
   freeShippingThresholdCents: number | null; // null = no free shipping
   pickupAddress: string | null;
@@ -605,6 +607,8 @@ export async function getShopSettings(): Promise<ShopSettings> {
     registerInfo: s.register_info ?? null,
     email: s.email ?? null,
     phone: s.phone ?? null,
+    iban: s.iban ?? null,
+    swift: s.swift ?? null,
     shippingRates:
       Array.isArray(s.shipping_rates) && s.shipping_rates.length ? s.shipping_rates : DEFAULT_SHIPPING_RATES,
     freeShippingThresholdCents: s.free_shipping_threshold_cents ?? null,

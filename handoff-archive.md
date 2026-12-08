@@ -1,5 +1,15 @@
 # Handoff Archive (do not read on /start)
 
+## What Was Done (Session 24) -- Next 16.5.0, B2B home page, withdrawal hidden, costs, code deployed (2026-12-02)
+
+- Next.js 16.4.2 -> 16.5.0 (seven advisories, among them Cache Components cache leaks), zod 4.6.7, `npm audit` 0. The user's own upgrade attempt had changed nothing. Done in a worktree made by hand from local HEAD (`EnterWorktree` branches from origin, which lacked the unpushed commits), merged and removed.
+- User tested locally in demo mode and approved: card hold, admin "Potvrdená" capture + invoice, cancel of a held order, minimum order block, supplier code on order items, order steps up to ready for pickup.
+- Withdrawal hidden behind `B2B_ONLY` in the storefront and the admin (user: it should not be there at all while B2B only). Left on purpose: the checkout sentence that a company has no 14-day withdrawal (my recommendation, the user did not object), the legal pages and `/odstupenie-od-zmluvy` (step 7), the consumer "Rezervácie na zavolanie" dashboard tile.
+- Home page rebuilt (see Current State "Home page content"); hero right side is the old ticket component reused as a B2B terms card. Checked with Python Playwright screenshots on 1440 and 390 px.
+- Purchase costs for AG and CEG written by the imports; both imports re-run locally.
+- Deploy: hosted migration applied, `catalog_overview` answers on hosted, main pushed, Vercel build succeeded, production pages return 200 with the new home page. Hosted imports NOT run.
+- Gotchas: local `npm run build` died twice in static generation with out-of-memory (1.2 GB free of 15.8 GB with dev server + Docker running) and once on a Google Fonts fetch; it had passed earlier the same day, and the Vercel build passed. A fresh worktree needs `npx next typegen` before `tsc` (PageProps types). In a worktree session git commands must be plain and separate (no `cd`, no chains, no heredoc).
+
 ## What Was Done (Session 23) -- MVP plan steps 1-5 (2026-12-02)
 
 - Step 1 (catalog in SQL): migration `20261202000001_catalog_listing.sql` = table `shop_assortment` (supplier, brand pairs), view `shop_products` (active + allowed pair), `catalog_listing()` (filters, facet counts, sort, paging; returns page ids) and `catalog_overview()` (category/brand counts, lead range). `src/lib/catalog.ts` no longer has `getAllProducts`/`searchProducts`/`getCategoryProducts`; pages call `getListing(scope, searchParams, handlingDays)`. Old JS listing vs SQL compared on 660 category x filter combinations on local data: identical incl. order (collation `sk-x-icu`). The migration seeds `shop_assortment` with today's visible pairs, so it is safe to apply on hosted BEFORE the code deploy.
@@ -33,6 +43,7 @@
 
 | Session | Date | Title |
 |---------|------|-------|
+| 16 | 2026-11-12 | Cart blade reminder, strategy change to full range, 888 Makita machines live |
 | 15 | 2026-11-10 | Invoices + credit notes (PDF), reservation expiry prepared (manual cancel) |
 | 14 | 2026-11-10 | Peter tasklist, OZV research, supplier strategy, printed shop documents |
 | 13 | 2026-11-07 | Gölz only, new photos, diamond blades + picker, launch questions |

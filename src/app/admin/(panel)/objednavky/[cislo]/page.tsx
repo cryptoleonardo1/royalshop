@@ -8,6 +8,7 @@ import { formatEur } from "@/lib/money";
 import { allowedNextStatuses, ORDER_STATUS_LABELS, type OrderStatus, type ShippingMethod } from "@/lib/order-state";
 import { canCompleteOrder, withdrawalEligibility, WITHDRAWAL_POST_GRACE_DAYS } from "@/lib/withdrawal";
 import { B2B_ONLY } from "@/lib/shop-mode";
+import { TRANSFER_DUE_WORKDAYS, variableSymbol } from "@/lib/bank-transfer";
 import { RETURN_DONE, remainingLines, type ReturnItem, type ReturnStatus } from "@/lib/returns";
 import { RESERVATION_WORKDAYS, reservationExpiresAt } from "@/lib/reservation";
 import { LiveOrders } from "@/components/admin/live-orders";
@@ -171,7 +172,7 @@ async function OrderDetail({ params }: PageProps<"/admin/objednavky/[cislo]">) {
             )}
             {row.deliveryLimit && (
               <p className={css.riskText} style={showWithdrawal ? { marginTop: 6 } : undefined}>
-                Záväzná dodacia lehota: doručiť najneskôr <strong>{fmtDate(row.deliveryLimit)}</strong> {o.contract_place === "on_premises" && o.estimated_delivery_date ? "(termín odovzdania z kúpnej zmluvy)" : "(10 pracovných dní od zaplatenia)"}.
+                Záväzná dodacia lehota: doručiť najneskôr <strong>{fmtDate(row.deliveryLimit)}</strong> {o.contract_place === "on_premises" && o.estimated_delivery_date ? "(termín odovzdania z kúpnej zmluvy)" : "(10 pracovných dní od potvrdenia objednávky)"}.
               </p>
             )}
           </div>
@@ -425,7 +426,21 @@ async function OrderDetail({ params }: PageProps<"/admin/objednavky/[cislo]">) {
                   pracovných dní). Ak sa dovtedy nedohodnete na kúpe, zrušte ju ručne (Zrušiť objednávku).
                 </p>
               )}
-              <NextSteps orderId={o.id} status={status} next={next} completeBlocked={completeBlocked} person={o.customer_type === "person"} />
+              {status === "pending_payment" && o.payment_method === "bank_transfer" && (
+                <p className={css.small} style={{ marginTop: 0 }}>
+                  Zákazník platí <strong>bankovým prevodom</strong>: {formatEur(o.total_gross_cents)}, variabilný symbol{" "}
+                  <strong>{variableSymbol(o.order_number)}</strong>. Keď platbu uvidíte na účte, dajte krok „Zaplatená“
+                  (Bankový prevod). Neuhradenú objednávku po {TRANSFER_DUE_WORKDAYS} pracovných dňoch zrušte.
+                </p>
+              )}
+              <NextSteps
+                orderId={o.id}
+                status={status}
+                next={next}
+                completeBlocked={completeBlocked}
+                person={o.customer_type === "person"}
+                transfer={o.payment_method === "bank_transfer"}
+              />
               {next.includes("cancelled") && <CancelOrder orderId={o.id} status={status} refundText={refundText} />}
             </div>
           </section>

@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ContractPlace, OrderStatus, ShippingMethod } from "./order-state";
 import type { ReturnStatus } from "./returns";
+import type { PaymentMethod } from "./bank-transfer";
 
 // One order as the customer sees it: the guest page (/objednavka/<number>?t=<token>) and the account
 // portal (/ucet/objednavky/<number>) both load it here with the service role, after their own access
@@ -11,7 +12,7 @@ export const ORDER_DETAIL_SELECT = `
   id, order_number, access_token, profile_id, status, payment_status, customer_type, email, phone, billing,
   shipping_address, company, shipping_method, shipping_price_cents, subtotal_gross_cents, total_net_cents,
   total_vat_cents, total_gross_cents, estimated_delivery_date, delivered_at, withdrawal_deadline, created_at,
-  reserved_at, contract_place,
+  reserved_at, contract_place, payment_method,
   items:order_items(name, sku, quantity, unit_price_gross_cents, line_gross_cents),
   returns(return_number, status, items, submitted_at, access_token, refund_cents, refunded_at),
   history:order_status_history(to_status, created_at),
@@ -50,6 +51,8 @@ export interface OrderDetail {
   // started as a non-binding reservation (persons)
   reservedAt: string | null;
   contractPlace: ContractPlace;
+  // what the customer chose in the checkout
+  paymentMethod: PaymentMethod;
   // money was received at some point (refunds included)
   paid: boolean;
   // the amount is only held on the card (manual capture), charged when we confirm the order
@@ -101,6 +104,7 @@ export function toOrderDetail(r: any): OrderDetail {
     createdAt: r.created_at,
     reservedAt: r.reserved_at,
     contractPlace: r.contract_place,
+    paymentMethod: r.payment_method ?? "card",
     paid: !["unpaid", "cancelled", "failed"].includes(r.payment_status),
     held: r.payment_status === "authorized",
     items: (r.items ?? []).map((i: any) => ({

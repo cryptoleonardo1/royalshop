@@ -6,6 +6,7 @@ import { requireCustomer } from "@/lib/account/auth";
 import { getMyOrder } from "@/lib/account/data";
 import { getShopSettings } from "@/lib/catalog";
 import { formatDateTime } from "@/lib/format";
+import { bankAccountOf } from "@/lib/bank-transfer";
 import { OrderDetailView } from "@/components/shop/order-detail";
 import css from "@/components/shop/shop.module.css";
 
@@ -31,7 +32,7 @@ async function AccountOrder({ params }: PageProps<"/ucet/objednavky/[cislo]">) {
         <h1 className={css.pageTitle}>Objednávka {order.orderNumber}</h1>
         <p className={css.pageLede}>Vytvorená {formatDateTime(order.createdAt)}.</p>
       </header>
-      <OrderDetailView order={order} shopPhone={settings.phone} />
+      <OrderDetailView order={order} shopPhone={settings.phone} bank={bankAccountOf(settings)} />
     </>
   );
 }

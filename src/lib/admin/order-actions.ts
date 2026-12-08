@@ -10,6 +10,8 @@ import { canCompleteOrder, withdrawalDeadline } from "@/lib/withdrawal";
 import { bratislavaDay, bratislavaMidnight } from "@/lib/sk-calendar";
 import { requireAdmin } from "./auth";
 import { ensureInvoicePdf, issueCreditNote, issueOrderInvoice } from "@/lib/invoices/issue";
+import { notifyOrder } from "@/lib/order-notify";
+import { sendOrderEmail, type OrderEmailKind } from "@/lib/order-emails";
 
 // Admin order writes. Each action authorizes itself, then writes with the service role; status changes
 // only through transitionOrder (order-state rules + status history).
@@ -99,10 +101,23 @@ export async function advanceOrder(_prev: ActionState, form: FormData): Promise<
   const side = await recordStepDetails(db, order, to, form, patch.delivered_at as string | undefined);
   // Confirmed = the contract stands and the order is paid in full: the invoice goes out now (docs/04 §7.4).
   const invoice = to === "confirmed" ? invoiceMessage(await issueOrderInvoice(db, order.id)) : undefined;
+  if (to === "paid") await notifyOrder(db, order.id, "paid");
+  if (to === "received_at_branch") await notifyOrder(db, order.id, "received");
+  // customer e-mail for the steps the customer needs to know about (best effort, logged in notifications_log)
+  const mail = CUSTOMER_EMAIL[to];
+  if (mail) await sendOrderEmail(db, order.id, mail);
   refresh();
   const message = [side, invoice].filter(Boolean).join(" ");
   return message ? { ok: true, message } : { ok: true };
 }
+
+const CUSTOMER_EMAIL: Partial<Record<OrderStatus, OrderEmailKind>> = {
+  paid: "paid",
+  confirmed: "confirmed",
+  shipped: "shipped",
+  out_for_delivery: "own_delivery",
+  ready_for_pickup: "ready_for_pickup",
+};
 
 function invoiceMessage(
   r: Awaited<ReturnType<typeof issueOrderInvoice>> | null,
@@ -328,6 +343,7 @@ export async function cancelOrder(_prev: ActionState, form: FormData): Promise<A
     patch: { payment_status: refundedCents > 0 || order.payment_status === "paid" ? "refunded" : "cancelled" },
   });
   if (!moved) return { message: STALE };
+  await Promise.all([notifyOrder(db, order.id, "cancelled"), sendOrderEmail(db, order.id, "cancelled")]);
   // an issued invoice is corrected by a credit note for what went back (none issued: nothing to correct)
   const credit = invoiceMessage(
     await issueCreditNote(db, order.id, refundedCents, `Zrušenie objednávky ${order.order_number}`),

@@ -63,3 +63,6 @@ docs/honda/
 
 # CEG range built from the wholesaler's feed by scripts/ceg-catalog.py (large; CEG's texts)
 /supabase/seed-data/ceg.json
+
+# carrier terms, price lists and API manuals (third-party documents, public repo)
+/docs/dopravcovia/

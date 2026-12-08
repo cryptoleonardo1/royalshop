@@ -11,7 +11,10 @@ import { fetchPricedProducts, markOrderPaid } from "@/lib/orders";
 import { isDemoPayments, stripe } from "@/lib/stripe";
 import { getCustomer } from "@/lib/account/auth";
 import { formatEur } from "@/lib/money";
-import { B2B_ONLY, MIN_ORDER_NET_CENTS } from "@/lib/shop-mode";
+import { B2B_ONLY, CARD_PAYMENTS, MIN_ORDER_NET_CENTS } from "@/lib/shop-mode";
+import { bankAccountOf } from "@/lib/bank-transfer";
+import { notifyOrder } from "@/lib/order-notify";
+import { sendOrderEmail } from "@/lib/order-emails";
 
 // Every write here touches money or order state, so it runs server-side with the service role.
 
@@ -34,7 +37,7 @@ async function quoteFor(lines: { slug: string; quantity: number }[], method?: Sh
     ),
     getShopSettings(),
   ]);
-  return { quote: buildQuote({ lines, products, settings, method }), products };
+  return { quote: buildQuote({ lines, products, settings, method }), products, settings };
 }
 
 // Read-only: prices the browser cart for the cart page and the checkout summary.
@@ -56,7 +59,7 @@ export async function placeOrder(_prev: PlaceOrderState, form: FormData): Promis
     return { errors: { customerType: "Objednávať môžu len firmy a živnostníci (s IČO)." }, message: "Objednávať môžu len firmy a živnostníci (s IČO)." };
   }
 
-  const { quote, products } = await quoteFor(input.lines, input.shippingMethod);
+  const { quote, products, settings } = await quoteFor(input.lines, input.shippingMethod);
   if (quote.missing.length > 0 || quote.lines.length === 0) {
     return { message: "Niektoré produkty v košíku už nepredávame alebo nie sú skladom. Vráťte sa do košíka a skontrolujte ho." };
   }
@@ -67,6 +70,17 @@ export async function placeOrder(_prev: PlaceOrderState, form: FormData): Promis
   }
   if (quote.method !== input.shippingMethod) {
     return { errors: { shippingMethod: "Tento spôsob dopravy nie je pre váš košík dostupný." } };
+  }
+
+  // Bank transfer: companies only, and only while the settings hold a valid IBAN to pay to. Without card
+  // payments (CARD_PAYMENTS = false) every company order is a transfer order.
+  const byTransfer = input.customerType === "company" && (!CARD_PAYMENTS || input.paymentMethod === "bank_transfer");
+  if (byTransfer && !bankAccountOf(settings)) {
+    return {
+      message: CARD_PAYMENTS
+        ? "Platba prevodom teraz nie je dostupná. Vyberte platbu kartou."
+        : "Objednávky teraz nemôžeme prijať (chýba číslo účtu na platbu). Zavolajte nám, prosím.",
+    };
   }
 
   const db = createAdminClient();
@@ -110,6 +124,7 @@ export async function placeOrder(_prev: PlaceOrderState, form: FormData): Promis
       terms_version: terms.data?.version ?? TERMS_FALLBACK_VERSION,
       terms_accepted_at: new Date().toISOString(),
       customer_note: input.note ?? null,
+      payment_method: byTransfer ? "bank_transfer" : "card",
       ...(reservation ? { status: "reserved", reserved_at: new Date().toISOString() } : {}),
     })
     .select("id, order_number, access_token")
@@ -145,11 +160,19 @@ export async function placeOrder(_prev: PlaceOrderState, form: FormData): Promis
       order_id: order.id,
       from_status: null,
       to_status: reservation ? "reserved" : "pending_payment",
-      note: reservation ? "Nezáväzná rezervácia" : "Objednávka vytvorená",
+      note: reservation ? "Nezáväzná rezervácia" : byTransfer ? "Objednávka vytvorená, platba prevodom" : "Objednávka vytvorená",
     });
 
-  // a reservation goes straight to its order page (startPayment returns it for any non-pending order)
-  const url = await startPayment(order.id);
+  // Transfer: no Stripe, the order page shows our account and the QR code (the customer may still pay by card
+  // there instead). A reservation also goes straight to its order page (startPayment returns it for any
+  // non-pending order).
+  const url = byTransfer
+    ? `${await siteUrl()}/objednavka/${order.order_number}?t=${order.access_token}&novy=1`
+    : await startPayment(order.id);
+  await Promise.all([
+    notifyOrder(db, order.id, "created"),
+    byTransfer ? sendOrderEmail(db, order.id, "created") : Promise.resolve(false),
+  ]);
   redirect(url);
 }
 
@@ -242,7 +265,7 @@ export async function payOrder(form: FormData): Promise<void> {
   const order = await loadOrderByToken(number, token);
   if (!order) redirect("/");
   const orderPath = `/objednavka/${order.order_number}?t=${order.access_token}`;
-  if (order.status !== "pending_payment") redirect(orderPath);
+  if (order.status !== "pending_payment" || !CARD_PAYMENTS) redirect(orderPath);
 
   if (isDemoPayments) {
     const db = createAdminClient();

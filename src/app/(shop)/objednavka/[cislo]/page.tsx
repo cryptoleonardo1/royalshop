@@ -8,6 +8,7 @@ import { confirmCheckoutReturn } from "@/lib/orders";
 import { loadOrderDetail } from "@/lib/order-detail";
 import { getShopSettings } from "@/lib/catalog";
 import { getCustomer } from "@/lib/account/auth";
+import { bankAccountOf } from "@/lib/bank-transfer";
 import { claimOrder } from "@/lib/account/actions";
 import { ClearCart } from "@/components/shop/clear-cart";
 import { OrderDetailView } from "@/components/shop/order-detail";
@@ -84,6 +85,7 @@ async function OrderView({ params, searchParams }: PageProps<"/objednavka/[cislo
         order={order}
         shopPhone={settings.phone}
         paymentCancelled={first(sp.platba) === "zrusena"}
+        bank={bankAccountOf(settings)}
         aside={accountBox}
       />
     </>

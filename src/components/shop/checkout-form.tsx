@@ -2,13 +2,14 @@
 
 import { useActionState, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Building2, CreditCard, Lock, Phone, Store, Truck, User } from "lucide-react";
+import { AlertTriangle, ArrowRight, Building2, CreditCard, Landmark, Lock, Phone, Store, Truck, User } from "lucide-react";
 import { placeOrder, type PlaceOrderState } from "@/lib/checkout-actions";
 import type { ShippingMethod } from "@/lib/order-state";
 import { formatEur } from "@/lib/money";
-import { B2B_ONLY, MIN_ORDER_NET_CENTS } from "@/lib/shop-mode";
+import { B2B_ONLY, CARD_PAYMENTS, MIN_ORDER_NET_CENTS } from "@/lib/shop-mode";
 import { formatDeliveryDate } from "@/lib/format";
 import { DELIVERY_MAX_WORKDAYS, returnCostEstimate } from "@/lib/legal";
+import type { PaymentMethod } from "@/lib/bank-transfer";
 import { useHydrated, useQuote } from "./use-quote";
 import css from "./shop.module.css";
 
@@ -73,11 +74,14 @@ export function CheckoutForm({
   pickupAddress,
   pickupHours,
   demoPayments,
+  bankTransfer,
   prefill,
 }: {
   pickupAddress: string | null;
   pickupHours: string | null;
   demoPayments: boolean;
+  // payment by bank transfer can be offered (the settings hold a valid IBAN)
+  bankTransfer: boolean;
   prefill?: CheckoutPrefill;
 }) {
   const hydrated = useHydrated();
@@ -86,6 +90,9 @@ export function CheckoutForm({
   );
   const [method, setMethod] = useState<ShippingMethod | null>(null);
   const [shipDifferent, setShipDifferent] = useState(false);
+  const [payment, setPayment] = useState<PaymentMethod>("card");
+  // without card payments every company order is paid by transfer (no choice shown)
+  const byTransfer = customerType === "company" && (!CARD_PAYMENTS || (bankTransfer && payment === "bank_transfer"));
   const { lines, quote, loading } = useQuote(method);
   const [state, dispatch] = useActionState<PlaceOrderState, FormData>(placeOrder, undefined);
   const [submitting, startSubmit] = useTransition();
@@ -288,6 +295,40 @@ export function CheckoutForm({
             {(p) => <textarea {...p} rows={3} maxLength={1000} />}
           </Field>
         </fieldset>
+
+        {CARD_PAYMENTS && customerType === "company" && bankTransfer && (
+          <fieldset className={css.coStep}>
+            <legend className={css.coLegend}>
+              <span>05</span> Platba
+            </legend>
+            <div className={css.choiceStack}>
+              {(
+                [
+                  ["card", CreditCard, "Kartou online", "Sumu na karte len zablokujeme, stiahneme ju po potvrdení objednávky."],
+                  ["bank_transfer", Landmark, "Bankovým prevodom", "Údaje na úhradu a QR kód dostanete hneď po odoslaní objednávky."],
+                ] as const
+              ).map(([value, Icon, title, text]) => (
+                <label key={value} className={css.choice}>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value={value}
+                    checked={payment === value}
+                    onChange={() => setPayment(value)}
+                  />
+                  <span className={css.choiceBody}>
+                    <Icon size={22} aria-hidden="true" />
+                    <span className={css.choiceText}>
+                      <strong>{title}</strong>
+                      <span>{text}</span>
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {errors.paymentMethod && <p className={css.fieldError}>{errors.paymentMethod}</p>}
+          </fieldset>
+        )}
       </div>
 
       <aside className={css.summary} aria-labelledby="co-summary-title" data-loading={loading || undefined}>
@@ -335,7 +376,7 @@ export function CheckoutForm({
             <Truck size={18} aria-hidden="true" />
             <span>
               Predpokladané doručenie <strong>{dateLabel(quote.estimatedDelivery)}</strong>, najneskôr do{" "}
-              {DELIVERY_MAX_WORKDAYS} pracovných dní od zaplatenia. Ak by sa
+              {DELIVERY_MAX_WORKDAYS} pracovných dní od potvrdenia objednávky. Ak by sa
               dodanie zdržalo, ozveme sa vám.
             </span>
           </p>
@@ -348,6 +389,16 @@ export function CheckoutForm({
               Odosielate <strong>nezáväznú rezerváciu</strong>, teraz nič neplatíte. Do 1 pracovného dňa vám zavoláme,
               overíme dostupnosť a dohodneme ďalší postup. Stroj si môžete pozrieť, vyskúšať a kúpiť osobne v našej
               predajni v Boldogu pri Senci, alebo vám pošleme odkaz na platbu kartou.{" "}
+              <Link href="/doprava-a-platba">Doprava a platba</Link>
+            </p>
+          </div>
+        ) : byTransfer ? (
+          <div className={css.payInfo}>
+            <Landmark size={20} aria-hidden="true" />
+            <p>
+              Platíte <strong>prevodom na náš účet</strong>. Po odoslaní objednávky uvidíte číslo účtu, variabilný
+              symbol a QR kód pre bankovú aplikáciu. Po pripísaní platby overíme dostupnosť u dodávateľa a objednávku
+              potvrdíme. Ak tovar dostupný nebude, peniaze vrátime na váš účet.{" "}
               <Link href="/doprava-a-platba">Doprava a platba</Link>
             </p>
           </div>

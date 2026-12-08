@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, CreditCard, FileText, Lock, MessageCircle, Package, Phone, Store, Truck, Undo2 } from "lucide-react";
+import { AlertTriangle, Check, CreditCard, FileText, Landmark, Lock, MessageCircle, Package, Phone, Store, Truck, Undo2 } from "lucide-react";
 import { payOrder } from "@/lib/checkout-actions";
 import { isDemoPayments } from "@/lib/stripe";
 import { formatEur } from "@/lib/money";
@@ -9,6 +9,10 @@ import { ORDER_STATUS_LABELS, timelineFor, type ShippingMethod } from "@/lib/ord
 import type { OrderDetail } from "@/lib/order-detail";
 import { RETURN_STATUS_CUSTOMER } from "@/lib/returns";
 import { withdrawalEligibility } from "@/lib/withdrawal";
+import { TRANSFER_DUE_WORKDAYS, variableSymbol, type BankAccount } from "@/lib/bank-transfer";
+import { CARD_PAYMENTS } from "@/lib/shop-mode";
+import { formatIban } from "@/lib/iban";
+import { payBySquareSvg } from "@/lib/pay-by-square";
 import css from "./shop.module.css";
 
 // Order body shared by the guest order page and the account portal: payment box, timeline with dates,
@@ -20,15 +24,89 @@ export const METHOD_LABEL: Record<ShippingMethod, string> = {
   pickup_senec: "Osobný odber v predajni",
 };
 
+// Order waiting for a bank transfer: our account, the variable symbol and a PAY by square QR code. The money
+// goes to our bank account directly; the admin records it (step "Zaplatená"). Card stays as an alternative.
+async function TransferBox({ order, bank }: { order: OrderDetail; bank: BankAccount }) {
+  const vs = variableSymbol(order.orderNumber);
+  const qr = await payBySquareSvg({
+    account: bank,
+    amountCents: order.totalGrossCents,
+    variableSymbol: vs,
+    note: `Objednavka ${order.orderNumber}`,
+  });
+  return (
+    <section className={css.payBox} aria-labelledby="pay-title">
+      <h2 id="pay-title" className={css.payTitle}>
+        <Landmark size={24} aria-hidden="true" /> Čaká na platbu prevodom
+      </h2>
+      <p>
+        Uhraďte <strong>{formatEur(order.totalGrossCents)}</strong> prevodom na náš účet. V bankovej aplikácii stačí
+        naskenovať QR kód, údaje sa vyplnia samy. Zvoľte <strong>okamžitú platbu</strong>, pripíše sa do niekoľkých
+        sekúnd; bežný prevod trvá 1 až 2 pracovné dni.
+      </p>
+      <div className={css.transfer}>
+        <div
+          className={css.transferQr}
+          role="img"
+          aria-label="QR kód PAY by square na úhradu objednávky"
+          dangerouslySetInnerHTML={{ __html: qr }}
+        />
+        <dl className={css.transferRows}>
+          <div>
+            <dt>Príjemca</dt>
+            <dd>{bank.beneficiary}</dd>
+          </div>
+          <div>
+            <dt>IBAN</dt>
+            <dd>{formatIban(bank.iban)}</dd>
+          </div>
+          {bank.swift && (
+            <div>
+              <dt>BIC / SWIFT</dt>
+              <dd>{bank.swift}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Suma</dt>
+            <dd>{formatEur(order.totalGrossCents)}</dd>
+          </div>
+          <div>
+            <dt>Variabilný symbol</dt>
+            <dd>{vs}</dd>
+          </div>
+        </dl>
+      </div>
+      <p className={css.legalNote}>
+        Po pripísaní platby overíme dostupnosť u dodávateľa, objednávku potvrdíme a pošleme faktúru. Ak tovar dostupný
+        nebude, celú sumu vrátime na váš účet. Neuhradenú objednávku po {TRANSFER_DUE_WORKDAYS} pracovných dňoch
+        zrušíme.
+      </p>
+      {CARD_PAYMENTS && (
+        <form action={payOrder}>
+          <input type="hidden" name="number" value={order.orderNumber} />
+          <input type="hidden" name="token" value={order.accessToken} />
+          <button type="submit" className={css.btnGhost}>
+            <CreditCard size={18} aria-hidden="true" />
+            {isDemoPayments ? "Zaplatiť radšej kartou (testovacia platba)" : "Zaplatiť radšej kartou"}
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
 export function OrderDetailView({
   order,
   shopPhone,
   paymentCancelled = false,
+  bank = null,
   aside,
   children,
 }: {
   order: OrderDetail;
   shopPhone: string | null;
+  // our account, for an order waiting for a bank transfer (null: transfers not available)
+  bank?: BankAccount | null;
   paymentCancelled?: boolean;
   // extra block at the bottom of the side panel (e.g. "save to my account")
   aside?: ReactNode;
@@ -62,7 +140,11 @@ export function OrderDetailView({
           </section>
         )}
 
-        {status === "pending_payment" && (
+        {status === "pending_payment" && order.paymentMethod === "bank_transfer" && bank && (
+          <TransferBox order={order} bank={bank} />
+        )}
+
+        {status === "pending_payment" && !(order.paymentMethod === "bank_transfer" && bank) && (
           <section className={css.payBox} aria-labelledby="pay-title">
             {paymentCancelled && (
               <p className={css.notice}>

@@ -4,6 +4,7 @@ import path from "node:path";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { CustomerSnapshot, InvoicePaymentMethod, SupplierSnapshot } from "./build";
+import { isValidIban } from "../iban";
 
 // Invoice / credit note PDF, ported from crm_core's generateInvoicePdf (block order the accountant knows:
 // supplier | number; payment | dates; header sentence; lines; per-rate recap; footer). Server-side, and
@@ -51,17 +52,7 @@ function loadFonts() {
   return fonts;
 }
 
-// ISO 13616 mod-97 check (from crm_core payBySquare.js).
-export function isValidIban(iban: string): boolean {
-  const v = iban.replace(/\s+/g, "").toUpperCase();
-  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v)) return false;
-  let rem = 0;
-  for (const ch of v.slice(4) + v.slice(0, 4)) {
-    const n = ch >= "A" ? ch.charCodeAt(0) - 55 : Number(ch);
-    rem = (rem * (n > 9 ? 100 : 10) + n) % 97;
-  }
-  return rem === 1;
-}
+export { isValidIban };
 
 const F = "Inter";
 const INK: [number, number, number] = [22, 22, 20];

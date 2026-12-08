@@ -100,7 +100,7 @@ async function DeliveryEstimate({ product, settings }: { product: ProductDetail;
             doprava {shipping === 0 ? "zdarma" : formatEur(shipping)} ({rate.name}) · zvyčajne{" "}
             {workDaysText(days.min, days.max)}
             {isTestedBeforeDispatch(product) && " vrátane testu pred odoslaním"}, najneskôr do {DELIVERY_MAX_WORKDAYS}{" "}
-            pracovných dní od zaplatenia. Ak by sa dodanie zdržalo, ozveme sa vám.
+            pracovných dní od potvrdenia objednávky. Ak by sa dodanie zdržalo, ozveme sa vám.
           </span>
         </li>
       )}
@@ -125,7 +125,7 @@ function DeliveryFallback({ product, handlingDays }: { product: ProductDetail; h
         <span>
           <strong>Doručenie zvyčajne {workDaysText(days.min, days.max)}</strong>
           {isTestedBeforeDispatch(product) && "vrátane testu pred odoslaním, "}najneskôr do {DELIVERY_MAX_WORKDAYS} pracovných dní od
-          zaplatenia. Ak by sa dodanie zdržalo, ozveme sa vám.
+          potvrdenia objednávky. Ak by sa dodanie zdržalo, ozveme sa vám.
         </span>
       </li>
       <ReturnCostNote weightKg={product.weightKg} />

@@ -5,6 +5,7 @@ import { getShopSettings } from "@/lib/catalog";
 import { isDemoPayments } from "@/lib/stripe";
 import { getCustomer } from "@/lib/account/auth";
 import { getProfile } from "@/lib/account/data";
+import { bankAccountOf } from "@/lib/bank-transfer";
 import { CheckoutForm, type CheckoutPrefill } from "@/components/shop/checkout-form";
 import css from "@/components/shop/shop.module.css";
 
@@ -42,6 +43,7 @@ async function Checkout() {
         pickupAddress={settings.pickupAddress}
         pickupHours={settings.pickupHours}
         demoPayments={isDemoPayments}
+        bankTransfer={bankAccountOf(settings) != null}
         prefill={prefill}
       />
     </>

@@ -2,10 +2,11 @@
 // their archive. Bump LEGAL_VERSION whenever the wording changes: every order stores the version it accepted.
 // Research and sources: docs/06-pravne-stranky.md.
 
-export const LEGAL_VERSION = "2026-11-04";
-export const LEGAL_VALID_FROM = "4. 11. 2026";
+export const LEGAL_VERSION = "2026-12-07";
+export const LEGAL_VALID_FROM = "7. 12. 2026";
 
-// Binding delivery promise (docs/06 §1.2): "zvyčajne X, najneskôr do 10 pracovných dní od zaplatenia".
+// Binding delivery promise (docs/06 §1.2): "zvyčajne X, najneskôr do 10 pracovných dní od potvrdenia
+// objednávky" (since 2026-12-07; the card is only held until we confirm, and the capture happens then).
 // SOI treats the upper bound as binding, so keep it realistic.
 export const DELIVERY_MAX_WORKDAYS = 10;
 

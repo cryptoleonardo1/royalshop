@@ -253,7 +253,7 @@ export default async function TermsPage() {
           <li>
             Tovar doručíme v lehote uvedenej pri produkte a v súhrne objednávky. Ak pri produkte nie je uvedené inak,
             doručíme ho zvyčajne do 3 až 5 pracovných dní,{" "}
-            <strong>najneskôr do {DELIVERY_MAX_WORKDAYS} pracovných dní od zaplatenia objednávky</strong>. Pri osobnom
+            <strong>najneskôr do {DELIVERY_MAX_WORKDAYS} pracovných dní od potvrdenia objednávky</strong>. Pri osobnom
             odbere ho v rovnakej lehote pripravíme na vyzdvihnutie a dáme vám vedieť. Údaj „zvyčajne“ je informácia o
             bežnej dobe dodania. Záväzná je lehota „najneskôr“. Ak je pri produkte uvedená dlhšia lehota (napríklad pri
             tovare „Na objednávku“), platí lehota uvedená pri produkte.

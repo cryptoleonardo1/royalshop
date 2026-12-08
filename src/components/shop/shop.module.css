@@ -4160,6 +4160,48 @@ a.mapLink {
 .payBox .addBig {
   width: 100%;
 }
+/* bank transfer: QR code beside the payment details */
+.transfer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+.transferQr {
+  flex: 0 0 auto;
+  width: 200px;
+  max-width: 100%;
+  background: #fff;
+  border: 3px solid var(--ink);
+  line-height: 0;
+}
+.transferQr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.transferRows {
+  flex: 1 1 240px;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.transferRows div {
+  display: grid;
+  gap: 2px;
+}
+.transferRows dt {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+.transferRows dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .timeline {
   display: grid;
   gap: 0;

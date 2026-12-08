@@ -21,7 +21,7 @@ export interface OrderRow {
   totalGrossCents: number;
   marginNetCents: number | null; // null when a purchase price is missing
   paidAt: string | null;
-  // binding "najneskôr do 10 pracovných dní od zaplatenia"; a sale in the shop: the handover date in the contract
+  // binding "najneskôr do 10 pracovných dní od potvrdenia objednávky" (= capture); a sale in the shop: the handover date in the contract
   deliveryLimit: Date | null;
   deliveredAt: string | null;
   withdrawal: WithdrawalInfo;
