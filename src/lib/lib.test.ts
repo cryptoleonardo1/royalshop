@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeLine, computeTotals, formatEur, marginStats, netFromGross } from "./money";
-import { allowedNextStatuses, canTransition, canWithdraw, withdrawalDeadline } from "./order-state";
+import { adminNextSteps, allowedNextStatuses, canTransition, canWithdraw, stepPath, withdrawalDeadline } from "./order-state";
+import { trackingUrlFor } from "./carriers";
 import { returnCostEstimate } from "./legal";
 import { addBusinessDays, availableMethods, estimateDelivery, orderWeightKg, rateFor, shippingPrice } from "./shipping";
 
@@ -54,6 +55,29 @@ describe("order state", () => {
   it("turns a reservation into a payment link, a sale in the shop, or a cancellation", () => {
     expect(allowedNextStatuses("reserved", "pickup_senec")).toEqual(["pending_payment", "paid", "cancelled"]);
     expect(canTransition("reserved", "confirmed", "pickup_senec")).toBe(false);
+  });
+
+  it("offers the 4-click flow: ordering confirms, dispatch records the check", () => {
+    expect(adminNextSteps("paid", "courier")).toEqual(["ordered_from_supplier"]);
+    expect(adminNextSteps("confirmed", "courier")).toEqual(["ordered_from_supplier"]);
+    expect(adminNextSteps("ordered_from_supplier", "courier")).toEqual(["received_at_branch"]);
+    expect(adminNextSteps("received_at_branch", "courier")).toEqual(["shipped"]);
+    expect(adminNextSteps("received_at_branch", "pickup_senec")).toEqual(["ready_for_pickup"]);
+    expect(adminNextSteps("pending_payment", "courier")).toEqual(["paid"]);
+    expect(stepPath("paid", "ordered_from_supplier", "courier")).toEqual(["confirmed", "ordered_from_supplier"]);
+    expect(stepPath("received_at_branch", "out_for_delivery", "own_transport")).toEqual(["tested", "out_for_delivery"]);
+    expect(stepPath("tested", "shipped", "courier")).toEqual(["shipped"]);
+    // only pass-through steps are skipped, and never across a dispatch method
+    expect(stepPath("pending_payment", "confirmed", "courier")).toBeNull();
+    expect(stepPath("received_at_branch", "shipped", "pickup_senec")).toBeNull();
+    expect(stepPath("ordered_from_supplier", "tested", "courier")).toBeNull();
+  });
+
+  it("builds tracking links for known carriers only", () => {
+    expect(trackingUrlFor("GLS", " 91234567 ")).toBe("https://gls-group.com/SK/sk/sledovanie-zasielok/?match=91234567");
+    expect(trackingUrlFor("geis cargo", "AB-123")).toContain("packNumber=AB-123");
+    expect(trackingUrlFor("TOPTRANS", "12345")).toBeNull();
+    expect(trackingUrlFor("SPS", "a b")).toBeNull();
   });
 
   it("cannot cancel after goods arrived", () => {

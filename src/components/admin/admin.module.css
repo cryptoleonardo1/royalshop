@@ -734,3 +734,56 @@ a.kpi:hover {
 .loginCard .form {
   margin-top: 18px;
 }
+
+/* ---------- Príjem tovaru (phone first) ---------- */
+.incoming {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.incomingItem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.incomingItem:first-child {
+  border-top: 0;
+}
+
+.incomingHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.incomingLines {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.incomingLines li + li {
+  margin-top: 2px;
+}
+
+.receiveForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.receiveBtn {
+  min-height: 48px;
+  font-size: 15px;
+}
+
+@media (min-width: 861px) {
+  .receiveBtn {
+    align-self: flex-start;
+    min-width: 220px;
+  }
+}

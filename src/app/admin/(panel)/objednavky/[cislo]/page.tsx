@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { getOrderDetail } from "@/lib/admin/orders-data";
 import { supplierProductUrl } from "@/lib/admin/products-data";
 import { formatEur } from "@/lib/money";
-import { allowedNextStatuses, ORDER_STATUS_LABELS, type OrderStatus, type ShippingMethod } from "@/lib/order-state";
+import { adminNextSteps, allowedNextStatuses, ORDER_STATUS_LABELS, type OrderStatus, type ShippingMethod } from "@/lib/order-state";
 import { canCompleteOrder, withdrawalEligibility, WITHDRAWAL_POST_GRACE_DAYS } from "@/lib/withdrawal";
 import { B2B_ONLY } from "@/lib/shop-mode";
 import { TRANSFER_DUE_WORKDAYS, variableSymbol } from "@/lib/bank-transfer";
@@ -71,7 +71,10 @@ async function OrderDetail({ params }: PageProps<"/admin/objednavky/[cislo]">) {
   const w = row.withdrawal;
 
   const purchaseKnown = items.every((i) => i.purchase_price_net_cents != null);
-  const next = allowedNextStatuses(status, method);
+  const next = adminNextSteps(status, method);
+  const cancellable = allowedNextStatuses(status, method).includes("cancelled");
+  // the suppliers of the items, for one reference field each at "Objednané u dodávateľa"
+  const suppliers = [...new Map(items.filter((i) => i.supplier?.id).map((i) => [i.supplier.id, { id: i.supplier.id as string, name: i.supplier.name as string }])).values()];
   const returns = (o.returns as { return_number: string; status: ReturnStatus; items: ReturnItem[] | null; submitted_at: string }[]).sort((a, b) =>
     a.submitted_at.localeCompare(b.submitted_at),
   );
@@ -440,8 +443,9 @@ async function OrderDetail({ params }: PageProps<"/admin/objednavky/[cislo]">) {
                 completeBlocked={completeBlocked}
                 person={o.customer_type === "person"}
                 transfer={o.payment_method === "bank_transfer"}
+                suppliers={suppliers}
               />
-              {next.includes("cancelled") && <CancelOrder orderId={o.id} status={status} refundText={refundText} />}
+              {cancellable && <CancelOrder orderId={o.id} status={status} refundText={refundText} />}
             </div>
           </section>
           <section className={css.panel}>

@@ -86,6 +86,32 @@ export function canTransition(from: OrderStatus, to: OrderStatus, method: Shippi
   return allowedNextStatuses(from, method).includes(to);
 }
 
+// Steps the admin passes through on the way without a click of their own (the 4-click flow of 2026-12-08):
+// ordering from the supplier confirms the order (invoice + confirmation e-mail), dispatching it records the
+// check and packing. Each one is still a real transition with its own history row.
+export const PASS_THROUGH_STATUSES: readonly OrderStatus[] = ["confirmed", "tested"];
+
+// The steps the admin is offered from `current` (cancel excluded): a pass-through step is replaced by what follows it.
+export function adminNextSteps(current: OrderStatus, method: ShippingMethod): OrderStatus[] {
+  const out: OrderStatus[] = [];
+  for (const n of allowedNextStatuses(current, method)) {
+    if (n === "cancelled") continue;
+    const via = PASS_THROUGH_STATUSES.includes(n) ? allowedNextStatuses(n, method).filter((s) => s !== "cancelled") : [n];
+    for (const s of via) if (!out.includes(s)) out.push(s);
+  }
+  return out;
+}
+
+// The transitions that take an order from `from` to `to`: [to] for a direct step, [pass-through, to] for a
+// combined one, null when `to` is not reachable that way.
+export function stepPath(from: OrderStatus, to: OrderStatus, method: ShippingMethod): OrderStatus[] | null {
+  if (canTransition(from, to, method)) return [to];
+  for (const mid of allowedNextStatuses(from, method)) {
+    if (PASS_THROUGH_STATUSES.includes(mid) && canTransition(mid, to, method)) return [mid, to];
+  }
+  return null;
+}
+
 // Customer-facing timeline (what the portal shows as steps).
 export function timelineFor(method: ShippingMethod): OrderStatus[] {
   return ["paid", "confirmed", "ordered_from_supplier", "received_at_branch", "tested", dispatchStatus(method), "delivered"];

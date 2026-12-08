@@ -1,5 +1,13 @@
 # Handoff Archive (do not read on /start)
 
+## What Was Done (Session 26) -- Transfer-only payment, B2B shipping bands, Telegram + e-mails (2026-12-07/08)
+
+- Research (in chat only): supplier delivery terms (AG free to us above 150 EUR net, else 4/6 EUR; 3gon GLS same day before 11:00; CEG publishes nothing), carriers (Packeta max 15 kg = unsuitable; GLS/DPD 31.5 kg; SPS 50 kg), payment fees (Stripe business card 2.8 % + 0.25 EUR), instant transfers to SLSP (seconds; per-bank limits 3 000-30 000 EUR/day; standard SEPA D+1), SLSP Callback API (see Current State).
+- User decisions: delivery deadline from order confirmation, max 10 working days; parcels by courier up to 50 kg, own van for pallets up to ~200 km if it pays, else Geis; 13,90 EUR net for the 30 kg band; minimum order 100 EUR net; no Stripe at launch, instant transfer only; phone notifications for Peter and Rudko, payment confirmed in the admin, every supplier delivery recorded, automate as much as possible.
+- Built (tests 91/91, tsc clean, NOT seen in a browser: Docker was down): wording "od potvrdenia objednávky" + `LEGAL_VERSION` 2026-12-07, shipping bands, min order, bank transfer with PAY by square QR (order page, account page, admin hint), `CARD_PAYMENTS` switch, Telegram team messages (created / paid / received / cancelled; company only, no contact phone), customer e-mails at created / paid / confirmed (invoice PDF) / shipped / own delivery / pickup / cancelled. Home page USPs no longer promise a card hold.
+- Two new migrations NOT on hosted: `20261207000001_shipping_rates_b2b.sql`, `20261207000002_order_payment_method.sql` (the order page reads `orders.payment_method`: apply BEFORE deploying this code).
+- Gotchas: there were no customer e-mails at all before this session although texts promised them. A parallel session wrote "Session 25" on another machine meanwhile, so this one is 26. `.gitignore` gained `/docs/dopravcovia/` from that side (carrier documents, third-party).
+
 ## What Was Done (Session 25) -- Hosted imports, HEDI, Nivel sets, home page polish, CEG photo backgrounds (2026-12-03 to 2026-12-07)
 
 - Hosted imports run on the user's request (AG, CEG, assortment sync): production now has the MVP assortment. The AG import first died on Storage "Too many connections"; photo uploads in `import-ag.ts` / `import-ceg.ts` / `import-nivel.ts` now retry (6 attempts, upsert).
@@ -54,6 +62,7 @@
 
 | Session | Date | Title |
 |---------|------|-------|
+| 18 | 2026-11-20 | Honda SK dealer terms analysed, Unicon brands (NTC, Bomag, Honda, Enar) back on sale at the new rate |
 | 17 | 2026-11-12 | Catalog UX: 12 per page, instant category switching, section backdrop, Makita featured |
 | 16 | 2026-11-12 | Cart blade reminder, strategy change to full range, 888 Makita machines live |
 | 15 | 2026-11-10 | Invoices + credit notes (PDF), reservation expiry prepared (manual cancel) |

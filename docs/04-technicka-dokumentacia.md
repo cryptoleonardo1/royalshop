@@ -140,6 +140,15 @@ pending_payment ──(Stripe: zaplatené)──► paid
                                              completed           (automaticky po 14 dňoch bez odstúpenia)
 ```
 
+**Admin v 4 klikoch (rozhodnutie 8. 12. 2026):** stavy `confirmed` a `tested` sa samostatne neklikajú, prejdú sa spolu s ďalším krokom (`PASS_THROUGH_STATUSES`, `adminNextSteps()` a `stepPath()` v `src/lib/order-state.ts`; každý prechod má aj tak vlastný záznam v histórii). Logika krokov je v `src/lib/admin/order-steps.ts` (nie je to server action, volá ju admin akcia po `requireAdmin`).
+
+1. **Zaplatená**: platba prevodom zapísaná v admine (`pending_payment → paid`, Telegram „objednať u dodávateľa“).
+2. **Objednané u dodávateľa**: `paid → confirmed → ordered_from_supplier`. Pri `confirmed` sa stiahne prípadná blokácia na karte, vystaví faktúra a odíde e-mail „Potvrdenie objednávky“. Pri objednaní vznikne riadok `supplier_orders` pre každého dodávateľa položiek, každý s vlastným číslom objednávky u dodávateľa.
+3. **Príjem tovaru** (`/admin/prijem`, na mobil): otvorené `supplier_orders` podľa dodávateľa, tlačidlo „Prišlo“ zapíše `received_at`. Keď prišiel tovar od všetkých dodávateľov objednávky, objednávka sa sama posunie na `received_at_branch` a tím dostane Telegram „zabaliť a odoslať“. V detaile objednávky ostáva krok „Prijaté na pobočke“ pre všetko naraz.
+4. **Odoslané / Na ceste / Pripravené na odber**: `received_at_branch → tested → (podľa dopravy)`. Pri GLS, SPS a Geis sa odkaz na sledovanie doplní z čísla zásielky (`src/lib/carriers.ts`).
+
+Doručené klikne admin (kuriéri neposielajú udalosti, sledovanie zásielok cez ich API príde po výbere dopravcu). `delivered → completed` robí denný cron `/api/cron/objednavky` (`src/lib/complete-orders.ts`, rovnaké pravidlo ako tlačidlo `canCompleteOrder`).
+
 **Rezervácia pre súkromné osoby (rozhodnutie z 3. 11. 2026, `docs/08-rizika-vratenia-reklamacie.md`):** spotrebiteľ v pokladni neplatí. Objednávka vznikne v stave `reserved` (`reserved_at`), admin zákazníkovi zavolá ešte pred objednaním u dodávateľa a potom:
 
 ```
@@ -345,7 +354,7 @@ Pripravené, **nezapnuté** (rozhodnutie 10. 11. 2026: rezervácie zatiaľ ruš�
 |---|---|
 | **Pripravené, nezapnuté:** rezervácia (`reserved`) bez dohody o kúpe do 10 pracovných dní od `reserved_at` → `cancelled` (VOP čl. 3, `src/lib/reservation.ts`). Lehota končí o polnoci posledného pracovného dňa; admin ju vidí v detaile objednávky. | denne |
 | Zaplatené objednávky (`paid`) nepotvrdené dlhšie ako 1 pracovný deň → upozornenie adminovi | každú hodinu |
-| Objednávky `delivered` staršie ako 14 dní bez odstúpenia → `completed` | denne |
+| **Zapnuté (8. 12. 2026):** `delivered` → `completed`, keď to dovoľuje `canCompleteOrder` (firma hneď, spotrebiteľ po lehote na odstúpenie + rezerve, nikdy pri otvorenom odstúpení), route `/api/cron/objednavky` o 5:00 UTC | denne |
 | Reklamácie blízko 30-dňovej lehoty → upozornenie adminovi | denne |
 | Odstúpenia blízko 14-dňovej lehoty na refundáciu → upozornenie | denne |
 | Neuhradené `pending_payment` staršie ako 24 h → `cancelled` | každú hodinu |
