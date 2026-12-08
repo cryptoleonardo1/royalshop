@@ -1,5 +1,16 @@
 # Handoff Archive (do not read on /start)
 
+## What Was Done (Session 25) -- Hosted imports, HEDI, Nivel sets, home page polish, CEG photo backgrounds (2026-12-03 to 2026-12-07)
+
+- Hosted imports run on the user's request (AG, CEG, assortment sync): production now has the MVP assortment. The AG import first died on Storage "Too many connections"; photo uploads in `import-ag.ts` / `import-ceg.ts` / `import-nivel.ts` now retry (6 attempts, upsert).
+- HEDI added (CEG, 40 products: cable reels, extension leads, work lights) with a new category under `dielenske-vybavenie`; weights are the usual price-based guess.
+- Nivel laser sets (132) built and imported, one set in the recommended row (see Current State "Nivel sets").
+- Home page: recommended row + hero CTA, B2B Christmas row, compact brand tiles, category order, footer copy "zoženieme", elastic hero card on a cardboard parcel (crop marks and hazard panel removed). All approved by the user and deployed.
+- Top-level category renamed to "Elektrocentrály" (slug `elektrocentraly-a-cerpadla` kept; only generators are listed now). Rename back when pumps and engines return.
+- CEG photos with a black background retouched and imported on hosted (see Current State).
+- Hosted writes this session (imports, `sync-categories`) were each covered by a user request; the default stays: ask first.
+- Gotchas: local Docker/Supabase was not running all session, so the LOCAL database lacks HEDI, the sets, the rename and the `-w` photos (re-run the imports locally before local testing). For a visual check without Docker: `set -a; . ./.env.hosted.local; set +a; npx next dev -p 3111` reads the hosted catalogue (do not place orders or use the admin there). Production caches category names for hours ("use cache"); a deploy refreshes them.
+
 ## What Was Done (Session 24) -- Next 16.5.0, B2B home page, withdrawal hidden, costs, code deployed (2026-12-02)
 
 - Next.js 16.4.2 -> 16.5.0 (seven advisories, among them Cache Components cache leaks), zod 4.6.7, `npm audit` 0. The user's own upgrade attempt had changed nothing. Done in a worktree made by hand from local HEAD (`EnterWorktree` branches from origin, which lacked the unpushed commits), merged and removed.
@@ -43,6 +54,7 @@
 
 | Session | Date | Title |
 |---------|------|-------|
+| 17 | 2026-11-12 | Catalog UX: 12 per page, instant category switching, section backdrop, Makita featured |
 | 16 | 2026-11-12 | Cart blade reminder, strategy change to full range, 888 Makita machines live |
 | 15 | 2026-11-10 | Invoices + credit notes (PDF), reservation expiry prepared (manual cancel) |
 | 14 | 2026-11-10 | Peter tasklist, OZV research, supplier strategy, printed shop documents |
